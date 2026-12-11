@@ -49,7 +49,7 @@ cp .env.example apps/web/.env
 npm run dev
 ```
 
-`.env.example` already points at the MMI Supabase project. Copy it to `apps/web/.env`. The value there is the publishable key, which the website can use. It cannot create tables.
+`apps/web/.env` already points at the MMI Supabase project. Restart `npm run dev` after pulling it, because Vite reads that file only at startup. The value there is the publishable key, which the website can use. It cannot create tables.
 
 The project does not have the registry tables yet. In the Supabase SQL editor, run `supabase/migrations/20261211180000_init.sql`, then store the code pepper and mark the first staff account as super admin:
 
