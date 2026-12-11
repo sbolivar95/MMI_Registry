@@ -1,0 +1,107 @@
+# Offline
+
+Patients need internet. This document is about admin devices only. The tools are in [ARCHITECTURE.md](ARCHITECTURE.md). The rows they mirror are in [DATA_MODEL.md](DATA_MODEL.md).
+
+An admin device that has been online once can search, register, edit days and capacity, and print with no network. It does that from a downloaded snapshot plus a queue of API calls. It does not merge databases with other devices. When the network returns, it sends the saved calls in order, then replaces the snapshot.
+
+## What is downloaded
+
+Refresh the snapshot after each successful online session start, after a direct online write, and after a replay finishes.
+
+The snapshot contains:
+
+- The signed-in staff user and their permission keys
+- Every `service_days` row whose `service_date` is today or later in `America/La_Paz`
+- Every registration on those days, including cancelled rows so ticket numbers already retired stay visible
+- The `patients` rows those registrations point at: names, identifier fields, email, registration status, day, ticket number, `version`
+- `snapshot_downloaded_at` from the server clock, plus the `device_id`
+
+The snapshot does not contain:
+
+- Password hashes, refresh-token hashes, or secret-code hashes
+- Clear secret codes, except the single create or reissue response described below
+- `audit_log`
+- `patient_documents` or file bytes
+- Other staff users' credentials
+
+The server creates the secret code and returns the clear value once, in the create or reissue response. The admin device may hold that response until the confirmed sheet is printed or the staff member leaves the screen, whichever comes first. Then the device drops the clear code. There is no later print fetch that can reveal it. If the sheet was not printed in time, staff reissue a new code. Do not put secret codes in the general patient download.
+
+`patients.activity.read` works online only. Offline, the patient screen can list actions that are still in this device's queue. It must say that the full history needs internet.
+
+## Freshness
+
+The admin shell shows the snapshot time in Spanish, in `America/La_Paz`, for example `Datos al 11 de diciembre, 09:40`. If the queue is non-empty, show how many calls are waiting.
+
+A patient who registers on the website after this download is not on the device. Offline search that finds nothing uses this message, with the snapshot time filled in:
+
+`No está en la copia de este dispositivo. Conéctese a internet para buscar en el registro completo. La copia es del {fecha}.`
+
+Do not show "no registrado" for an offline miss.
+
+## Local writes
+
+While offline, or when an online mutation times out, append one outbox record and apply the change to the local snapshot so the desk can see its own work.
+
+Outbox record:
+
+| Field | Meaning |
+| --- | --- |
+| `idempotency_key` | uuid, generated once, reused on every attempt |
+| `method` | HTTP method |
+| `path` | API path |
+| `body` | JSON body, matching the Zod schema in `packages/shared` |
+| `actor_user_id` | the signed-in staff user |
+| `device_id` | this install |
+| `client_timestamp` | device clock when the person confirmed the action |
+| `status` | `pending`, `sending`, `synced`, or `needs_attention` |
+| `last_error` | null, or the server's business error |
+| `attempts` | integer |
+
+The local snapshot may show a provisional ticket label. It does not assign `ticket_number`. The provisional reference is `{device_id short}-{local sequence}` and exists only so two local prints on the same device can be told apart before sync.
+
+Online writes that get a normal HTTP response do not stay in the queue. Online writes that time out are stored with the same idempotency key the attempt already used.
+
+## Replay
+
+When the device has a working connection and a signed-in session:
+
+1. Send `pending` calls FIFO. One device, one queue, no parallel sends. Later calls may depend on earlier ones (open a day, then register on it).
+2. On success, mark that call `synced`, then send the next.
+3. On a network error or a 5xx response, leave it `pending`, increment `attempts`, and retry with backoff. Do not skip ahead.
+4. On a business rejection (see below), mark that call `needs_attention`, store the error, and stop. Calls behind it stay `pending` and are not sent.
+5. After the queue is fully synced, download a new snapshot and replace the local one.
+
+A business rejection is not retried automatically. The staff user either edits the call and queues the corrected one, or discards it. Discard removes it from the queue and from the local snapshot only. It does not delete a row the server already stored. If the server stored it, the next snapshot brings it back.
+
+If the refresh token is expired, do not send the queue. Ask the staff user to sign in, then continue from step 1.
+
+## Business rejections
+
+The server returns a specific error. The admin UI shows that reason in Spanish.
+
+| Situation | Result |
+| --- | --- |
+| The day is full when the call arrives | Needs attention. The local registration is not confirmed |
+| The day is closed or does not exist | Needs attention |
+| Capacity would fall below the active count already on the server | Needs attention. The local capacity number is not confirmed |
+| The patient already has an active registration (website or another device) | Needs attention. Do not create a second one |
+| Day move sent a `version` that is not the server's current `version` | Needs attention. Show the server day from the error body |
+| Idempotency key reused with a different body | Needs attention |
+
+A replay that matches an existing idempotency key and the same body is success, even if the device was not sure the first attempt landed.
+
+## Provisional print
+
+If the server has not accepted the registration yet, the sheet still prints, without a secret code and without an official ticket number, with this line:
+
+`Número provisional. Vuelva a imprimir cuando haya internet para obtener el número oficial y el código.`
+
+When the replay response arrives, it includes the official number and the clear code once. Staff print the confirmed sheet from that response before leaving the screen. A later snapshot has the official number and does not have the clear code.
+
+## Patient site
+
+The patient site has no snapshot and no outbox. If the browser is offline, the page replaces the form with:
+
+`Se necesita internet para registrar o cambiar su día. Cuando tenga conexión, vuelva a abrir esta página.`
+
+Do not keep the typed answers as a registration. The person submits again when they are online.
