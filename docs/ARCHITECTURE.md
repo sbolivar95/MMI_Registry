@@ -1,0 +1,194 @@
+# Architecture
+
+This document locks the tools and the shape of the system. Workflow rules are in [PRODUCT.md](PRODUCT.md). Sync details are in [OFFLINE.md](OFFLINE.md). Tables are in [DATA_MODEL.md](DATA_MODEL.md).
+
+## System
+
+Supabase is the backend: Postgres, staff login, and the callable functions. The admin app does not talk to Postgres while the network is down. It uses a copy on the device, then sends the saved calls when the network returns.
+
+```mermaid
+flowchart TD
+  patientWeb[PatientSiteNeedsInternet] --> rpc[SupabaseRpc]
+  adminApp[AdminAppOnDevice] --> snapshot[DownloadedSnapshot]
+  adminApp --> outbox[QueuedRpcCalls]
+  snapshot --> offlineWork[SearchRegisterPrintOffline]
+  outbox --> replay[ReplayRpcWhenOnline]
+  replay --> rpc
+  rpc --> refresh[DownloadSnapshot]
+  refresh --> snapshot
+```
+
+- The patient site calls three Supabase functions, and only while online.
+- The admin app calls Supabase when it can. It also keeps a snapshot and a queue of function calls in IndexedDB.
+- Postgres is the only shared database. Devices do not sync with each other.
+- After a successful replay, the device replaces its snapshot with a new download. It does not merge field-by-field.
+- Supabase Realtime is not the sync path. A device that was offline would miss the stream. The snapshot download is the refresh.
+
+## Tools
+
+Offline behavior is "download what the desk needs, save the function calls, send them later." Supabase does not do that by itself. The admin app adds a small queue in front of `supabase.rpc`.
+
+| Concern | Tool | Why this one |
+| --- | --- | --- |
+| Language | TypeScript | One language for the UI, the queued calls, and the generated database types |
+| UI | React, Vite, React Router | Staff UI is React. Patients use the same build with a second route tree |
+| Laptop admin app | Web app manifest + service worker | Staff open the site on a laptop and can install it from the browser |
+| Android admin app | Capacitor, release APK | The same React admin app bundled in a signed APK. Staff install the file. No store |
+| Backend | Supabase | Hosted Postgres, staff Auth, SQL functions, and Storage later for medical files |
+| On-device data | Dexie on IndexedDB | Snapshot and outbox survive reloads. The service worker caches the app shell only |
+| Staff login | Supabase Auth | Email and password. The client stores the session in IndexedDB so the installed app can reopen offline |
+| Mutations | Postgres functions called with `supabase.rpc` | One function, one transaction: capacity, ticket number, audit row, idempotency |
+| Schema | SQL migrations in `supabase/migrations` | Applied with the Supabase CLI. Types are generated from the project |
+| Queue contracts | Zod in `packages/shared` | The outbox validates arguments before it stores a call |
+| New staff accounts | One Edge Function, `create-staff-user` | The browser never holds the service-role key. Creating an Auth user needs that key |
+
+Leave these out of v1:
+
+- A custom HTTP server, Drizzle, or a hand-rolled session table
+- PowerSync, RxDB, ElectricSQL, and any other sync product
+- Supabase Realtime as the way devices catch up
+- Direct table inserts from the browser for registrations, days, permissions, or the audit log
+- Google Play, the Apple App Store, and an iOS installer
+- React Native, Expo, and a second patient app
+- A patient password store, including a Supabase Auth user per patient
+
+The React screens do not call Capacitor plugins for registration, search, the queue, or print. The website and the APK stay one UI. Capacitor is the Android shell.
+
+## How staff open it
+
+| Device | How it opens |
+| --- | --- |
+| Laptop | The website. The browser can also install it so the next open is an icon |
+| Android phone or tablet | The signed APK. The icon opens the bundled admin app. The phone does not need to visit the website first |
+| iPhone or iPad | The website. There is no App Store build and no iOS installer |
+
+The APK launches the admin login. It is not a patient app. Patients stay on the website.
+
+The hospital distributes the APK as a file: a direct download, a chat attachment, or a copy over USB. Android will ask the person to allow install from that source. Updates are a new APK, built with the same signing key and a higher version code. A different key makes Android treat it as another app. The signing key stays outside git.
+
+The Android project sets `android:allowBackup="false"` so a phone backup does not copy the patient snapshot off the device.
+
+Build the release APK from the Capacitor Android project. Do not build an Android App Bundle for Play.
+
+## Repository
+
+Create this layout when the app is scaffolded. Do not create it as part of the docs-only step.
+
+```
+apps/web                         Patient routes and admin routes
+apps/web/android                 Capacitor Android project. Release builds produce the signed APK
+supabase/migrations              SQL schema, functions, and grants
+supabase/functions/create-staff-user
+packages/shared                  Permission keys, RPC names, Zod arguments
+```
+
+`apps/web` has two route trees and two layouts:
+
+- Patient layout: `/` and the registration flow. No service-worker data sync and no Dexie queue.
+- Admin layout: `/admin`. This is the installable app. It owns Dexie, the snapshot refresh, and the outbox.
+
+## Callable functions
+
+The browser roles `anon` and `authenticated` have no privileges on the business tables. Row Level Security is enabled and there is no allow-policy. Writes happen inside `SECURITY DEFINER` functions with a locked `search_path`. Each function is granted only to the role that may call it.
+
+Staff functions receive the signed-in user as `auth.uid()`. They reject a disabled profile. They call `has_permission(uid, key)` for the operational check. The web app may hide a control the user cannot use. Hiding is not the check.
+
+| Function | Who calls it | Offline queue |
+| --- | --- | --- |
+| `download_snapshot` | Staff | No. This is the download |
+| `register_patient` | Staff, `patients.register` | Yes |
+| `cancel_registration` | Staff, `patients.register` | Yes |
+| `reissue_secret_code` | Staff, `patients.register` | Yes |
+| `open_service_day` | Staff, `days.manage` | Yes |
+| `close_service_day` | Staff, `days.manage` | Yes |
+| `set_capacity` | Staff, `capacity.manage` | Yes |
+| `record_patient_view` | Staff, `patients.search` | Yes |
+| `patient_activity` | Staff, `patients.activity.read` | No. History is online only |
+| `grant_permission` | Super admin | No. User administration is online only |
+| `revoke_permission` | Super admin | No |
+| `register_self` | Patient site, anon | No |
+| `lookup_registration` | Patient site, anon | No |
+| `change_registration_day` | Patient site, anon | No |
+
+`create-staff-user` is an Edge Function, not an RPC. It checks that the caller is the super admin, creates the Auth user with the service role, then inserts `staff_profiles` and the six permission rows. It is online only.
+
+`is_super_admin` is a column on `staff_profiles`, true only for the seeded account in v1. It is not a permission key, so the permission screen cannot give it away.
+
+The seed grants every staff user, including the super admin, all six operational keys. The key list is in [DATA_MODEL.md](DATA_MODEL.md).
+
+## Time
+
+Store instants as `timestamptz` in UTC. Store a service day as a `date` with no time. That date is a Bolivia civil date. Do not derive it by formatting a UTC timestamp, or a registration made in the evening can land on the next day.
+
+`download_snapshot` treats "today" as `(timezone('America/La_Paz', now()))::date`.
+
+Display dates and the snapshot freshness time in `America/La_Paz` with Spanish copy (`es-BO`).
+
+## Staff authentication
+
+- Staff sign in with email and password through Supabase Auth.
+- The password is not written to IndexedDB. Supabase Auth stores its own hash.
+- The admin app keeps the Auth session in IndexedDB, including the refresh token, so a signed-in laptop can reopen with no network and can replay later.
+- Offline use trusts that device. Each replayed function checks `auth.uid()` again.
+- When the network returns, the app refreshes the session first. Supabase access tokens expire in about an hour. The refresh token is what makes replay possible after that.
+- If the refresh fails, the queue stays on the device until that staff user signs in again. Do not replay the queue with the anon key.
+- Signing out clears the Supabase session. It also clears the local snapshot and the queue only after the queue is empty, or after the user confirms that pending calls will be discarded. Discarding pending calls does not delete rows already in Supabase.
+
+Patient flows have no Supabase Auth user. `lookup_registration` and `change_registration_day` receive the cédula and the secret code. The function compares the code to a hash and rate-limits attempts. Unknown cédula and wrong code return the same response, so the call does not reveal who is registered.
+
+## Writes
+
+Every mutation carries an idempotency key generated on the device, or by the patient browser for website writes. The function stores the key with the successful result. Sending the same key and the same arguments again returns the original result and does not create a second registration or a second audit row.
+
+Online admin writes call `supabase.rpc` directly, then refresh the snapshot. If that call times out, the same key and arguments go into the outbox. Replay is then safe if Supabase did receive the first attempt.
+
+Patient writes are online only. A failed patient request shows an error. The patient site does not keep a queue.
+
+Ticket numbers are assigned inside the function that accepts the registration. The client prints a provisional sheet until that response, or a later snapshot, includes the official number. Two offline desks therefore cannot hand out the same official number.
+
+Business failures raise a Postgres exception whose message is JSON the admin UI can show in Spanish. PostgREST surfaces that as a client error. The queue treats it as needs-attention. Connection failures and HTTP 5xx stay pending and retry. A business failure is not stored as the idempotent success, so the same key can succeed later, after staff fix the cause (for example by raising capacity).
+
+## Conflict rule
+
+Postgres is the authority. Replay is ordered per device and stops at the first call the function rejects for a business reason (day full, day closed, version conflict, patient already registered). That call stays in a needs-attention list. Calls behind it wait. The staff user fixes or discards the blocked call. Network failures retry. Business rejections do not retry forever.
+
+The cases are listed in [OFFLINE.md](OFFLINE.md).
+
+## Audit
+
+The function writes the audit row in the same transaction as the change it describes. A replayed call uses the same idempotency key, so the transaction commits once. Client timestamps are recorded as the device reported them. Server timestamps are set by the database. Do not trust the device clock as the order of record. The server timestamp is the order.
+
+A trigger rejects `UPDATE` and `DELETE` on `audit_log`.
+
+## Medical files later
+
+`patient_documents` is reserved in the schema and has no v1 screen. When it exists, file bytes go to a private Supabase Storage bucket while online. The table stores metadata only. Document bytes are not written into the admin snapshot.
+
+## Devices and loss
+
+An admin phone or laptop that has opened the app holds a copy of upcoming registrations: names, cédulas, days, and ticket numbers. It also holds a Supabase refresh token. It does not hold secret-code hashes or the service-role key. It may hold a clear secret code only until the confirmed sheet is printed or the staff member leaves that screen, matching [OFFLINE.md](OFFLINE.md).
+
+Treat a lost or shared device as a data exposure. The hospital's operational requirement is a lock on the device itself (passcode or disk encryption). The web app cannot enforce that.
+
+Each admin install generates a `device_id` on first launch and sends it with mutations so the audit log can say which desk acted.
+
+## Configuration
+
+The web app receives only the public project values:
+
+| Name | Use |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Project URL |
+| `VITE_SUPABASE_ANON_KEY` | Public anon key. Row access stays closed. Functions do the work |
+
+The service-role key lives only in the `create-staff-user` function environment. The patient-code pepper lives in Supabase Vault. Neither value is committed, and neither is prefixed with `VITE_`.
+
+Email provider credentials are added only when a provider is chosen. Until then, the confirmation screen is the delivery mechanism for the code.
+
+## Hosting
+
+Create the Supabase project in South America, São Paulo (`sa-east-1`), so the hospital and the patient site talk to a nearby region. If the hospital later needs the database on its own machine, the move is a self-hosted Supabase project plus a data migration. The app still calls the same functions.
+
+## App shell cache
+
+On a laptop, the service worker caches the admin app's HTML, JS, and CSS so the installed site opens with no network. The APK does not use that cache for its shell. The Android build bundles those files inside the APK, which is why the icon opens with no visit to the website. Patient pages are network-first and show an offline message instead of a saved form. Supabase responses are not cached in the service worker. On every device, the snapshot in Dexie is the offline data.
