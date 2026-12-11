@@ -9,7 +9,7 @@ Version 1 does four things:
 - Staff search for the patient at the hospital and print a one-page sheet.
 - Each admin laptop, phone, and tablet keeps a downloaded copy and can keep working with no network. Saved Supabase calls go to the database when that device is online again.
 
-Patients use a website. Staff use an installable React app (a PWA) from the same codebase. The app is not scaffolded yet. These documents are the source of truth for the build.
+Patients use a website. Staff on a laptop use that same site. Staff on an Android phone or tablet install a signed APK of the admin app, with no app store. The app is not scaffolded yet. These documents are the source of truth for the build.
 
 ## Stack
 
@@ -17,7 +17,8 @@ Patients use a website. Staff use an installable React app (a PWA) from the same
 | --- | --- |
 | Language | TypeScript |
 | Web | React, Vite, React Router |
-| Admin install | Web app manifest and a service worker |
+| Laptop admin | Website, with a browser install option |
+| Android admin | Signed APK built with Capacitor. No Play Store |
 | Device storage | Dexie (IndexedDB) |
 | Backend | Supabase (Postgres, Auth, SQL functions) |
 | Schema | SQL migrations in `supabase/migrations` |

@@ -32,7 +32,8 @@ Offline behavior is "download what the desk needs, save the function calls, send
 | --- | --- | --- |
 | Language | TypeScript | One language for the UI, the queued calls, and the generated database types |
 | UI | React, Vite, React Router | Staff UI is React. Patients use the same build with a second route tree |
-| Installable admin app | Web app manifest + service worker | Staff install it from the browser onto laptops, phones, and tablets. No app store in v1 |
+| Laptop admin app | Web app manifest + service worker | Staff open the site on a laptop and can install it from the browser |
+| Android admin app | Capacitor, release APK | The same React admin app bundled in a signed APK. Staff install the file. No store |
 | Backend | Supabase | Hosted Postgres, staff Auth, SQL functions, and Storage later for medical files |
 | On-device data | Dexie on IndexedDB | Snapshot and outbox survive reloads. The service worker caches the app shell only |
 | Staff login | Supabase Auth | Email and password. The client stores the session in IndexedDB so the installed app can reopen offline |
@@ -47,10 +48,27 @@ Leave these out of v1:
 - PowerSync, RxDB, ElectricSQL, and any other sync product
 - Supabase Realtime as the way devices catch up
 - Direct table inserts from the browser for registrations, days, permissions, or the audit log
+- Google Play, the Apple App Store, and an iOS installer
 - React Native, Expo, and a second patient app
 - A patient password store, including a Supabase Auth user per patient
 
-A native wrapper such as Capacitor can wait until an app-store install is actually required. The React UI should not depend on it.
+The React screens do not call Capacitor plugins for registration, search, the queue, or print. The website and the APK stay one UI. Capacitor is the Android shell.
+
+## How staff open it
+
+| Device | How it opens |
+| --- | --- |
+| Laptop | The website. The browser can also install it so the next open is an icon |
+| Android phone or tablet | The signed APK. The icon opens the bundled admin app. The phone does not need to visit the website first |
+| iPhone or iPad | The website. There is no App Store build and no iOS installer |
+
+The APK launches the admin login. It is not a patient app. Patients stay on the website.
+
+The hospital distributes the APK as a file: a direct download, a chat attachment, or a copy over USB. Android will ask the person to allow install from that source. Updates are a new APK, built with the same signing key and a higher version code. A different key makes Android treat it as another app. The signing key stays outside git.
+
+The Android project sets `android:allowBackup="false"` so a phone backup does not copy the patient snapshot off the device.
+
+Build the release APK from the Capacitor Android project. Do not build an Android App Bundle for Play.
 
 ## Repository
 
@@ -58,6 +76,7 @@ Create this layout when the app is scaffolded. Do not create it as part of the d
 
 ```
 apps/web                         Patient routes and admin routes
+apps/web/android                 Capacitor Android project. Release builds produce the signed APK
 supabase/migrations              SQL schema, functions, and grants
 supabase/functions/create-staff-user
 packages/shared                  Permission keys, RPC names, Zod arguments
@@ -172,4 +191,4 @@ Create the Supabase project in South America, São Paulo (`sa-east-1`), so the h
 
 ## App shell cache
 
-The service worker caches the admin app's HTML, JS, and CSS so the installed app opens with no network. Patient pages are network-first and show an offline message instead of a saved form. Supabase responses are not cached in the service worker. The snapshot in Dexie is the offline data.
+On a laptop, the service worker caches the admin app's HTML, JS, and CSS so the installed site opens with no network. The APK does not use that cache for its shell. The Android build bundles those files inside the APK, which is why the icon opens with no visit to the website. Patient pages are network-first and show an offline message instead of a saved form. Supabase responses are not cached in the service worker. On every device, the snapshot in Dexie is the offline data.

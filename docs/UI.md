@@ -43,7 +43,7 @@ If the browser is offline, use the full-page message in [OFFLINE.md](OFFLINE.md)
 
 ## Admin app
 
-The admin app is the installable PWA. It should feel like a desk tool: fast, quiet, and sparse. No summary dashboard in v1.
+The admin UI is the same desk tool in the laptop browser and in the Android APK: fast, quiet, and sparse. No summary dashboard in v1. The APK opens on the admin login. It does not present the patient registration flow.
 
 - Base type may be `0.875rem` to `1rem`. Density is welcome. Hit targets on a touch screen are still at least `2.75rem`.
 - The first control on the search screen is the search box, focused when the screen opens.

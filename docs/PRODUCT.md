@@ -78,7 +78,7 @@ Layout rules are in [UI.md](UI.md). Extra sentences such as what to bring stay o
 
 - Uploading medical records. The data model reserves a table so a later version can add them. Files are never part of the offline download.
 - More than one hospital or department.
-- A native app-store build. The admin app is installed from the browser.
+- Google Play, the Apple App Store, and any iOS installer. Android staff phones and tablets use a signed APK. iPhones and iPads use the website. Laptops use the website.
 - Patients working offline.
 - A password, magic link, or ongoing session for patients.
 - Editing or deleting audit rows.
