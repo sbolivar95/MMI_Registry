@@ -2,7 +2,7 @@
 
 Patients need internet. This document is about admin devices only. The tools are in [ARCHITECTURE.md](ARCHITECTURE.md). The rows they mirror are in [DATA_MODEL.md](DATA_MODEL.md).
 
-An admin device that has been online once can search, register, edit days and capacity, and print with no network. It does that from a downloaded snapshot plus a queue of API calls. It does not merge databases with other devices. When the network returns, it sends the saved calls in order, then replaces the snapshot.
+An admin device that has been online once can search, register, edit days and capacity, and print with no network. It does that from a downloaded snapshot plus a queue of Supabase function calls. It does not merge databases with other devices. When the network returns, it refreshes the Auth session, sends the saved calls in order, then replaces the snapshot.
 
 ## What is downloaded
 
@@ -46,10 +46,9 @@ Outbox record:
 
 | Field | Meaning |
 | --- | --- |
-| `idempotency_key` | uuid, generated once, reused on every attempt |
-| `method` | HTTP method |
-| `path` | API path |
-| `body` | JSON body, matching the Zod schema in `packages/shared` |
+| `idempotency_key` | uuid, generated once, reused on every attempt. Also included inside `args` |
+| `rpc_name` | One of the queued functions in [ARCHITECTURE.md](ARCHITECTURE.md) |
+| `args` | JSON arguments, matching the Zod schema in `packages/shared` |
 | `actor_user_id` | the signed-in staff user |
 | `device_id` | this install |
 | `client_timestamp` | device clock when the person confirmed the action |
@@ -59,21 +58,24 @@ Outbox record:
 
 The local snapshot may show a provisional ticket label. It does not assign `ticket_number`. The provisional reference is `{device_id short}-{local sequence}` and exists only so two local prints on the same device can be told apart before sync.
 
-Online writes that get a normal HTTP response do not stay in the queue. Online writes that time out are stored with the same idempotency key the attempt already used.
+Online writes that get a normal RPC success do not stay in the queue. Online writes that time out are stored with the same idempotency key the attempt already used.
+
+Creating a staff user, granting a permission, and revoking a permission are online only. They are not outbox records. The screen asks for a connection.
 
 ## Replay
 
-When the device has a working connection and a signed-in session:
+When the device has a working connection:
 
-1. Send `pending` calls FIFO. One device, one queue, no parallel sends. Later calls may depend on earlier ones (open a day, then register on it).
-2. On success, mark that call `synced`, then send the next.
-3. On a network error or a 5xx response, leave it `pending`, increment `attempts`, and retry with backoff. Do not skip ahead.
-4. On a business rejection (see below), mark that call `needs_attention`, store the error, and stop. Calls behind it stay `pending` and are not sent.
-5. After the queue is fully synced, download a new snapshot and replace the local one.
+1. Refresh the Supabase Auth session. If the refresh fails, stop and ask the staff user to sign in. Leave the queue untouched.
+2. Send `pending` calls with `supabase.rpc`, FIFO. One device, one queue, no parallel sends. Later calls may depend on earlier ones (open a day, then register on it).
+3. On success, mark that call `synced`, then send the next.
+4. On a network error or a 5xx response, leave it `pending`, increment `attempts`, and retry with backoff. Do not skip ahead.
+5. On a business rejection (see below), mark that call `needs_attention`, store the error, and stop. Calls behind it stay `pending` and are not sent.
+6. After the queue is fully synced, call `download_snapshot` and replace the local snapshot.
 
 A business rejection is not retried automatically. The staff user either edits the call and queues the corrected one, or discards it. Discard removes it from the queue and from the local snapshot only. It does not delete a row the server already stored. If the server stored it, the next snapshot brings it back.
 
-If the refresh token is expired, do not send the queue. Ask the staff user to sign in, then continue from step 1.
+A business rejection is a Postgres exception that PostgREST returns as a client error with a JSON message. Show that message in Spanish. Do not classify it as a network failure.
 
 ## Business rejections
 
@@ -86,9 +88,9 @@ The server returns a specific error. The admin UI shows that reason in Spanish.
 | Capacity would fall below the active count already on the server | Needs attention. The local capacity number is not confirmed |
 | The patient already has an active registration (website or another device) | Needs attention. Do not create a second one |
 | Day move sent a `version` that is not the server's current `version` | Needs attention. Show the server day from the error body |
-| Idempotency key reused with a different body | Needs attention |
+| Idempotency key reused with different arguments | Needs attention |
 
-A replay that matches an existing idempotency key and the same body is success, even if the device was not sure the first attempt landed.
+A replay that matches an existing idempotency key and the same arguments is success, even if the device was not sure the first attempt landed.
 
 ## Provisional print
 

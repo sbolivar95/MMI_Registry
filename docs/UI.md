@@ -49,7 +49,8 @@ The admin app is the installable PWA. It should feel like a desk tool: fast, qui
 - The first control on the search screen is the search box, focused when the screen opens.
 - The shell always shows the snapshot time from [OFFLINE.md](OFFLINE.md) and, when the queue is not empty, how many calls are waiting.
 - A `needs_attention` item is a blocking banner with the server's reason and two actions: correct it, or discard the local call.
-- Search matches cédula or name against the snapshot when offline, and against the API when online. Use the offline miss message from [OFFLINE.md](OFFLINE.md) when the snapshot has no match. Do not say the person is unregistered.
+- Search matches cédula or name against the snapshot when offline, and against `download_snapshot` when online. Use the offline miss message from [OFFLINE.md](OFFLINE.md) when the snapshot has no match. Do not say the person is unregistered.
+- Creating a staff user, and granting or revoking a permission, require internet. Those screens do not queue a call.
 - Day and capacity edits show the current active count next to the capacity so a lower number that would fail is visible before submit.
 - Permission management is a screen only the super admin sees. It lists staff and the six keys. It does not offer a control to grant or remove `is_super_admin`.
 - Activity history is an online screen. Offline, say that the full history needs internet, and list only this device's unsynced actions for that patient.

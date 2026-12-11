@@ -8,14 +8,14 @@ The app is not scaffolded yet. Do not invent a second stack beside [docs/ARCHITE
 
 1. **Two surfaces, one web app.** Patient routes and admin routes ship together. They do not share a layout. Patients never see admin screens.
 2. **Patients need internet.** The patient site does not queue writes and does not install an offline copy. If the network is down, say so and leave the form unsent.
-3. **Admin devices work from a snapshot plus a queue.** With no network, staff search, register, edit days, and print from the last download. Each write is stored as the API call. When the network returns, the device replays those calls in order, then downloads a fresh snapshot. See [docs/OFFLINE.md](docs/OFFLINE.md).
-4. **The server wins.** Postgres is the authority for capacity, ticket numbers, and conflicts. A rejected replay stays on the device in a needs-attention list. Do not drop it and do not invent a second ticket number on the client.
-5. **Permissions are rows, checked by key.** Call `hasPermission(user, key)` for operational actions. The key list lives in [docs/DATA_MODEL.md](docs/DATA_MODEL.md). v1 gives every ordinary staff user the same keys. Only `is_super_admin` may grant or revoke keys. That flag is not itself a grantable key.
+3. **Admin devices work from a snapshot plus a queue.** With no network, staff search, register, edit days, and print from the last download. Each write is stored as a Supabase function call. When the network returns, the device refreshes the Auth session, replays those calls in order, then downloads a fresh snapshot. See [docs/OFFLINE.md](docs/OFFLINE.md).
+4. **Postgres wins.** Supabase Postgres is the authority for capacity, ticket numbers, and conflicts. A rejected replay stays on the device in a needs-attention list. Do not drop it and do not invent a second ticket number on the client.
+5. **Permissions are rows, checked by key.** SQL functions call `has_permission(uid, key)`. The key list lives in [docs/DATA_MODEL.md](docs/DATA_MODEL.md). v1 gives every ordinary staff user the same keys. Only `is_super_admin` may grant or revoke keys. That flag is not itself a grantable key.
 6. **The audit log is append-only.** Every change to a patient or to their day writes a row. Nobody updates or deletes log rows. Patient self-service writes a row with the patient as the actor.
 7. **UI copy is Spanish (`es-BO`).** Docs and code identifiers stay in English. Format calendar days in `America/La_Paz`.
 8. **Do not invent the signup form.** The field list and the rule for a person with no cédula are still open ([docs/PRODUCT.md](docs/PRODUCT.md)). Until they arrive, store identity only. Do not add clinical columns.
 9. **Medical files stay out of the offline snapshot.** The reserved `patient_documents` table is not a v1 screen.
-10. **Secrets stay out of git.** No passwords, session secrets, code peppers, or connection strings in the repo. Patient secret codes are stored only as a hash.
+10. **Secrets stay out of the bundle and out of git.** The service-role key and the code pepper are not in the web app. Patient secret codes are stored only as a hash. The anon key is public and is not enough to read or write the tables.
 
 ## Where to change what
 
@@ -30,16 +30,18 @@ The app is not scaffolded yet. Do not invent a second stack beside [docs/ARCHITE
 ## Repo shape to create later
 
 ```
-apps/web            React routes for patients and staff
-apps/api            Hono API and Drizzle schema
-packages/shared     Permission keys and Zod request schemas
+apps/web                         React routes for patients and staff
+supabase/migrations              SQL schema, functions, and grants
+supabase/functions/create-staff-user
+packages/shared                  Permission keys, RPC names, Zod arguments
 ```
 
-Queued admin calls and the API must share those Zod schemas. A path or body the queue cannot name is not allowed.
+Queued admin calls must use an RPC name and a Zod schema from `packages/shared`. A call the queue cannot name is not allowed.
 
 ## Review checks
 
-- A patient route does not read Dexie and does not register a background sync.
+- A patient route does not read Dexie and does not register a background sync. It calls only `register_self`, `lookup_registration`, and `change_registration_day`.
+- The browser does not insert into business tables. Mutations go through the functions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - A mutation includes an idempotency key, online or offline.
 - A new staff action has a permission key and an audit action, or the docs explain why it has neither.
 - Offline search copy follows [docs/OFFLINE.md](docs/OFFLINE.md): a miss on a stale snapshot is not "this person is not registered."

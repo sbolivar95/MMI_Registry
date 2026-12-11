@@ -93,5 +93,5 @@ These are intentionally undecided. Do not fill them in with guesses.
 | Signup fields beyond identity | New columns and patient-form screens | Identity columns in [DATA_MODEL.md](DATA_MODEL.md) |
 | A person with no cédula | Whether v1 will accept that registration | `identifier_type` can gain a new value without rewriting old rows |
 | Email delivery provider | The optional code email | The screen always shows the code, whether or not email is configured |
-| Where PostgreSQL is hosted | Production deploy | The API is plain HTTP in front of Postgres, with no hosted-sync product locked in |
+| Supabase project creation | Running the hosted backend | Region is São Paulo (`sa-east-1`). Schema and offline behavior are already decided |
 | Wording on the printed sheet beyond identity, day, ticket, and code | Final print copy | The required fields above |
