@@ -95,6 +95,7 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 
 | Function | Who calls it | Offline queue |
 | --- | --- | --- |
+| `list_open_days` | Patient site, anon | No |
 | `download_snapshot` | Staff | No. This is the download |
 | `register_patient` | Staff, `patients.register` | Yes |
 | `cancel_registration` | Staff, `patients.register` | Yes |
@@ -106,6 +107,7 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 | `patient_activity` | Staff, `patients.activity.read` | No. History is online only |
 | `grant_permission` | Super admin | No. User administration is online only |
 | `revoke_permission` | Super admin | No |
+| `list_staff` | Super admin | No |
 | `register_self` | Patient site, anon | No |
 | `lookup_registration` | Patient site, anon | No |
 | `change_registration_day` | Patient site, anon | No |

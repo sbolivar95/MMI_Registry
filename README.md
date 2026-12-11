@@ -40,3 +40,38 @@ Dates shown to people are Bolivia civil dates (`America/La_Paz`).
 | [docs/UI.md](docs/UI.md) | Patient site, admin app, and the printed sheet |
 
 If two docs disagree: [docs/PRODUCT.md](docs/PRODUCT.md) wins for workflow, [docs/DATA_MODEL.md](docs/DATA_MODEL.md) wins for schema, [docs/OFFLINE.md](docs/OFFLINE.md) wins for sync, and [docs/UI.md](docs/UI.md) wins for the interface. Update the losing doc in the same change.
+
+## Run the web app
+
+```bash
+npm install
+cp .env.example apps/web/.env
+npm run dev
+```
+
+Put the Supabase project URL and anon key in `apps/web/.env`. In the Supabase SQL editor, store the code pepper and mark the first staff account as super admin:
+
+```sql
+select vault.create_secret('replace-with-a-long-random-string', 'code_pepper');
+
+insert into public.staff_profiles (id, email, display_name, is_super_admin)
+values ('auth-user-uuid', 'admin@hospital.example', 'Super admin', true);
+
+insert into public.user_permissions (user_id, permission_key, granted_by)
+select 'auth-user-uuid', key, 'auth-user-uuid' from public.permissions;
+```
+
+Create that Auth user in the Supabase dashboard first, with the same id. Apply `supabase/migrations` before signing in.
+
+## Android APK
+
+The release file is a signed APK, not a Play Store bundle. After the Android SDK is installed:
+
+```bash
+npm run build -w mmi-web
+cd apps/web
+npx cap add android
+npx cap sync android
+```
+
+Set `android:allowBackup="false"` in the generated manifest, then build the release APK with the hospital's signing key. The key stays out of git. iPhones use the website.
