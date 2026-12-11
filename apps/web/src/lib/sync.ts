@@ -1,0 +1,274 @@
+import { nextReplayStep, rpcSchemas, type QueuedRpcName } from "@mmi/shared";
+import { db, ensureDevice, nextProvisionalRef, type PrintOnce, type StaffProfile } from "./db";
+import { fullName } from "./format";
+import { callRpc, RpcError } from "./rpc";
+import { requireClient } from "./supabase";
+
+export type SnapshotPayload = {
+  server_time: string;
+  profile: StaffProfile;
+  service_days: {
+    id: string;
+    service_date: string;
+    capacity: number;
+    status: "open" | "closed";
+  }[];
+  registrations: {
+    id: string;
+    patient_id: string;
+    service_day_id: string;
+    status: "active" | "cancelled";
+    ticket_number: number | null;
+    version: number;
+    source: string;
+  }[];
+  patients: {
+    id: string;
+    given_names: string;
+    first_surname: string;
+    second_surname: string | null;
+    identifier_value: string;
+    identifier_complement: string;
+    email: string | null;
+  }[];
+};
+
+type RegisterResult = {
+  patient_id: string;
+  registration_id: string;
+  service_date: string;
+  ticket_number: number;
+  version: number;
+  secret_code?: string | null;
+};
+
+export async function deviceFields(idempotencyKey = crypto.randomUUID()) {
+  const meta = await ensureDevice();
+  return {
+    idempotency_key: idempotencyKey,
+    device_id: meta.deviceId,
+    client_timestamp: new Date().toISOString(),
+  };
+}
+
+export async function replaceSnapshot(payload: SnapshotPayload) {
+  const meta = await ensureDevice();
+  const [localDays, localPatients, localRegistrations] = await Promise.all([
+    db.days.filter((row) => row.local).toArray(),
+    db.patients.filter((row) => row.local).toArray(),
+    db.registrations.filter((row) => row.local).toArray(),
+  ]);
+  await db.transaction("rw", db.meta, db.days, db.patients, db.registrations, async () => {
+    await db.days.clear();
+    await db.patients.clear();
+    await db.registrations.clear();
+    await db.days.bulkPut([
+      ...payload.service_days.map((day) => ({ ...day, local: false, localKey: null })),
+      ...localDays,
+    ]);
+    await db.patients.bulkPut([
+      ...payload.patients.map((patient) => ({ ...patient, local: false, localKey: null })),
+      ...localPatients,
+    ]);
+    await db.registrations.bulkPut([
+      ...payload.registrations.map((registration) => ({
+        ...registration,
+        provisional_ref: null,
+        local: false,
+        localKey: null,
+      })),
+      ...localRegistrations,
+    ]);
+    await db.meta.put({
+      ...meta,
+      downloadedAt: payload.server_time,
+      profile: payload.profile,
+    });
+  });
+}
+
+async function dropLocal(idempotencyKey: string) {
+  await db.patients.where("localKey").equals(idempotencyKey).delete();
+  await db.registrations.where("localKey").equals(idempotencyKey).delete();
+  await db.days.where("localKey").equals(idempotencyKey).delete();
+}
+
+function pokeDesk() {
+  window.dispatchEvent(new Event("mmi-desk"));
+}
+
+async function rememberPrint(idempotencyKey: string, result: RegisterResult, args: Record<string, unknown>) {
+  if (!result.secret_code) return;
+  const row: PrintOnce = {
+    idempotencyKey,
+    secretCode: result.secret_code,
+    ticketNumber: result.ticket_number,
+    patientName: fullName({
+      given_names: String(args.given_names ?? ""),
+      first_surname: String(args.first_surname ?? ""),
+      second_surname: String(args.second_surname ?? ""),
+    }),
+    serviceDate: String(result.service_date ?? args.service_date ?? ""),
+    cedula: String(args.identifier_complement ? `${args.identifier_value}-${args.identifier_complement}` : args.identifier_value ?? ""),
+  };
+  await db.printOnce.put(row);
+  pokeDesk();
+}
+
+async function applyOptimistic(name: QueuedRpcName, args: Record<string, unknown>, idempotencyKey: string) {
+  if (name === "open_service_day") {
+    await db.days.put({
+      id: crypto.randomUUID(),
+      service_date: String(args.service_date),
+      capacity: Number(args.capacity),
+      status: "open",
+      local: true,
+      localKey: idempotencyKey,
+    });
+  }
+  if (name === "set_capacity") {
+    const day = await db.days.where("service_date").equals(String(args.service_date)).first();
+    if (day) await db.days.put({ ...day, capacity: Number(args.capacity) });
+  }
+  if (name === "close_service_day") {
+    const day = await db.days.where("service_date").equals(String(args.service_date)).first();
+    if (day) await db.days.put({ ...day, status: "closed" });
+  }
+  if (name === "register_patient") {
+    const provisional = await nextProvisionalRef();
+    const patientId = crypto.randomUUID();
+    const day = await db.days.where("service_date").equals(String(args.service_date)).first();
+    await db.patients.put({
+      id: patientId,
+      given_names: String(args.given_names),
+      first_surname: String(args.first_surname),
+      second_surname: String(args.second_surname ?? "") || null,
+      identifier_value: String(args.identifier_value).replace(/\s+/g, ""),
+      identifier_complement: String(args.identifier_complement ?? "").toUpperCase(),
+      email: String(args.email ?? "") || null,
+      local: true,
+      localKey: idempotencyKey,
+    });
+    await db.registrations.put({
+      id: crypto.randomUUID(),
+      patient_id: patientId,
+      service_day_id: day?.id ?? `local-${args.service_date}`,
+      status: "active",
+      ticket_number: null,
+      version: 1,
+      source: "admin_app",
+      provisional_ref: provisional,
+      local: true,
+      localKey: idempotencyKey,
+    });
+  }
+  if (name === "cancel_registration") {
+    const registration = await db.registrations.get(String(args.registration_id));
+    if (registration) await db.registrations.put({ ...registration, status: "cancelled" });
+  }
+}
+
+export async function queueMutation(name: QueuedRpcName, args: Record<string, unknown>) {
+  const parsed = rpcSchemas[name].parse(args);
+  const meta = await ensureDevice();
+  const idempotencyKey = String(parsed.idempotency_key);
+  await applyOptimistic(name, parsed, idempotencyKey);
+  await db.outbox.put({
+    idempotencyKey,
+    rpcName: name,
+    args: parsed,
+    status: "pending",
+    lastError: null,
+    attempts: 0,
+    createdAt: new Date().toISOString(),
+    actorUserId: meta.profile?.id ?? "",
+    deviceId: meta.deviceId,
+  });
+  pokeDesk();
+}
+
+export async function submitMutation(name: QueuedRpcName, args: Record<string, unknown>) {
+  const parsed = rpcSchemas[name].parse(args);
+  if (!navigator.onLine) {
+    await queueMutation(name, parsed);
+    return null;
+  }
+  try {
+    const result = await callRpc<RegisterResult | Record<string, unknown>>(name, parsed);
+    if (result && typeof result === "object" && "secret_code" in result && result.secret_code) {
+      await rememberPrint(String(parsed.idempotency_key), result as RegisterResult, parsed);
+    }
+    await refreshSnapshot();
+    return result;
+  } catch (error) {
+    if (error instanceof RpcError && error.kind === "attention") throw error;
+    await queueMutation(name, parsed);
+    return null;
+  }
+}
+
+export async function refreshSnapshot() {
+  const payload = await callRpc<SnapshotPayload>("download_snapshot", {});
+  await replaceSnapshot(payload);
+  return payload;
+}
+
+export async function replayQueue() {
+  const client = requireClient();
+  const { data, error } = await client.auth.refreshSession();
+  const sessionReady = Boolean(data.session) && !error;
+  for (let guard = 0; guard < 50; guard += 1) {
+    const items = (await db.outbox.orderBy("createdAt").toArray()).map((item) => ({
+      idempotencyKey: item.idempotencyKey,
+      status: item.status,
+    }));
+    const step = nextReplayStep(items, sessionReady);
+    if (step.type === "refresh_failed" || step.type === "wait" || step.type === "idle") return step.type;
+    if (step.type === "download") {
+      await refreshSnapshot();
+      await db.outbox.where("status").equals("synced").delete();
+      return "downloaded";
+    }
+    const item = await db.outbox.get(step.idempotencyKey);
+    if (!item) return "idle";
+    await db.outbox.put({ ...item, status: "sending" });
+    try {
+      const result = await callRpc<RegisterResult | Record<string, unknown>>(item.rpcName, item.args);
+      if (result && typeof result === "object" && "secret_code" in result && result.secret_code) {
+        await rememberPrint(item.idempotencyKey, result as RegisterResult, item.args);
+      }
+      await dropLocal(item.idempotencyKey);
+      await db.outbox.put({ ...item, status: "synced", lastError: null });
+    } catch (error) {
+      const rpcError = error instanceof RpcError ? error : new RpcError("No hay conexión.", "retry", null);
+      if (rpcError.kind === "attention") {
+        await db.outbox.put({
+          ...item,
+          status: "needs_attention",
+          lastError: rpcError.message,
+          attempts: item.attempts + 1,
+        });
+        return "attention";
+      }
+      await db.outbox.put({
+        ...item,
+        status: "pending",
+        lastError: rpcError.message,
+        attempts: item.attempts + 1,
+      });
+      return "retry";
+    }
+  }
+  return "limit";
+}
+
+export async function discardOutboxItem(idempotencyKey: string) {
+  await dropLocal(idempotencyKey);
+  await db.outbox.delete(idempotencyKey);
+}
+
+export async function retryOutboxItem(idempotencyKey: string) {
+  const item = await db.outbox.get(idempotencyKey);
+  if (!item) return;
+  await db.outbox.put({ ...item, status: "pending", lastError: null });
+}

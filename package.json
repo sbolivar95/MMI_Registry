@@ -1,0 +1,14 @@
+{
+  "name": "mmi-registry",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w mmi-web",
+    "build": "npm run build -w mmi-web",
+    "typecheck": "npm run typecheck -w mmi-web",
+    "test": "npm run test -w mmi-web"
+  }
+}

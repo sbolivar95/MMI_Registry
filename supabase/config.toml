@@ -1,0 +1,4 @@
+project_id = "mmi-registry"
+
+[functions.create-staff-user]
+verify_jwt = true

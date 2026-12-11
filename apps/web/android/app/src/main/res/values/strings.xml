@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MMI Registro</string>
+    <string name="title_activity_main">MMI Registro</string>
+    <string name="package_name">bo.mmi.registry</string>
+    <string name="custom_url_scheme">bo.mmi.registry</string>
+</resources>

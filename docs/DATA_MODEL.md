@@ -151,6 +151,21 @@ Cancelling sets `status` to `cancelled`, increments `version`, and frees a place
 
 Capacity counts rows with `status = 'active'` only.
 
+### `ticket_numbers`
+
+Insert-only. A number stays here after a cancellation or a move, so the next number for that day does not reuse it.
+
+| Column | Notes |
+| --- | --- |
+| `service_day_id` | part of the primary key |
+| `ticket_number` | part of the primary key |
+| `registration_id` | the registration that received it |
+| `created_at` | not null |
+
+### `patient_attempt_buckets`
+
+Counts patient lookup and registration attempts so the public functions can slow down guessing. The key is a hash of the action, the identifier, and the time window. It does not store the cédula in the clear.
+
 ### `idempotency_keys`
 
 The replay guard for every mutation.
