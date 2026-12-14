@@ -49,7 +49,9 @@ cp .env.example apps/web/.env
 npm run dev
 ```
 
-Put the Supabase project URL and anon key in `apps/web/.env`. In the Supabase SQL editor, store the code pepper and mark the first staff account as super admin:
+`apps/web/.env` already points at the MMI Supabase project. Restart `npm run dev` after pulling it, because Vite reads that file only at startup. The value there is the publishable key, which the website can use. It cannot create tables.
+
+The project does not have the registry tables yet. In the Supabase SQL editor, run `supabase/migrations/20261211180000_init.sql`, then store the code pepper and mark the first staff account as super admin:
 
 ```sql
 select vault.create_secret('replace-with-a-long-random-string', 'code_pepper');
