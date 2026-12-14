@@ -1,12 +1,13 @@
-import { COPY } from "@mmi/shared";
+import { COPY, emailCopySent } from "@mmi/shared";
 import { useLocation } from "react-router-dom";
-import { formatCivilDate } from "../lib/format";
+import { PrintSheet } from "../ui/PrintSheet";
 import { PatientLayout } from "./PatientLayout";
 
 type Confirmation = {
   service_date?: string;
   ticket_number?: number;
   secret_code?: string | null;
+  email?: string;
 };
 
 export function ConfirmPage() {
@@ -19,25 +20,33 @@ export function ConfirmPage() {
     );
   }
 
+  const email = state.email?.trim();
+
   return (
     <PatientLayout
       step="Paso 2 de 2"
       title="Su registro está listo"
       next="Tome una foto ahora. Si sale de esta página, el código no vuelve a mostrarse."
     >
-      <div className="sheet stack">
-        <p>Día: {formatCivilDate(state.service_date)}</p>
-        <p>Número: {state.ticket_number}</p>
-        <p className="secret">{state.secret_code}</p>
-        <p>{COPY.takePhoto}</p>
-        <p>{COPY.staffWillSearch}</p>
-        <p>Para consultar o cambiar el día necesitará su cédula y este código.</p>
-      </div>
-      <p className="no-print">
-        <button className="secondary" type="button" onClick={() => window.print()}>
-          Imprimir esta página
-        </button>
-      </p>
+      <PrintSheet
+        variant="registration"
+        patientName=""
+        cedula=""
+        serviceDate={state.service_date}
+        ticketNumber={state.ticket_number}
+        secretCode={state.secret_code}
+        extra={
+          <>
+            {email ? <p>{emailCopySent(email)}</p> : null}
+            <p>{COPY.keepCode}</p>
+          </>
+        }
+        actions={
+          <button className="secondary" type="button" onClick={() => window.print()}>
+            Imprimir esta página
+          </button>
+        }
+      />
     </PatientLayout>
   );
 }

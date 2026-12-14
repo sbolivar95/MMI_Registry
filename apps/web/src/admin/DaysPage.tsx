@@ -3,6 +3,7 @@ import { db } from "../lib/db";
 import { formatCivilDate } from "../lib/format";
 import { RpcError } from "../lib/rpc";
 import { deviceFields, submitMutation } from "../lib/sync";
+import { Notice } from "../ui/Notice";
 import { AdminShell, useDeskData } from "./AdminShell";
 
 export function DaysPage() {
@@ -56,22 +57,36 @@ function Days() {
   return (
     <section className="stack">
       <h1>Días y cupos</h1>
-      {error ? <p className="error" role="alert">{error}</p> : null}
-      <form className="row" onSubmit={onCreate}>
-        <label>Fecha<input name="service_date" type="date" required /></label>
-        <label>Cupos<input name="capacity" type="number" min={1} defaultValue={20} required /></label>
-        <button className="primary" type="submit">Abrir día</button>
+      {error ? <Notice>{error}</Notice> : null}
+      <form className="desk-card row" onSubmit={onCreate}>
+        <label>
+          Fecha
+          <input name="service_date" type="date" required />
+        </label>
+        <label>
+          Cupos
+          <input name="capacity" type="number" min={1} defaultValue={20} required />
+        </label>
+        <button className="primary" type="submit">
+          Abrir día
+        </button>
       </form>
-      <table>
+      <table className="desk-table">
         <thead>
-          <tr><th>Día</th><th>Activos</th><th>Cupo</th><th>Estado</th><th></th></tr>
+          <tr>
+            <th>Día</th>
+            <th>Activos</th>
+            <th>Cupo</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
         </thead>
         <tbody>
           {rows.map((day) => (
             <tr key={day.id}>
-              <td>{formatCivilDate(day.service_date)}</td>
-              <td>{day.active}</td>
-              <td>
+              <td data-label="Día">{formatCivilDate(day.service_date)}</td>
+              <td data-label="Activos">{day.active}</td>
+              <td data-label="Cupo">
                 <form
                   className="row"
                   onSubmit={(event) => {
@@ -80,18 +95,34 @@ function Days() {
                     void run("set_capacity", { service_date: day.service_date, capacity });
                   }}
                 >
-                  <input name="capacity" type="number" min={day.active} defaultValue={day.capacity} aria-label={`Cupo del ${day.service_date}`} />
-                  <button className="secondary" type="submit">Guardar cupo</button>
+                  <input
+                    name="capacity"
+                    type="number"
+                    min={day.active}
+                    defaultValue={day.capacity}
+                    aria-label={`Cupo del ${day.service_date}`}
+                  />
+                  <button className="secondary" type="submit">
+                    Guardar cupo
+                  </button>
                 </form>
               </td>
-              <td>{day.status === "open" ? "Abierto" : "Cerrado"}</td>
-              <td>
+              <td data-label="Estado">{day.status === "open" ? "Abierto" : "Cerrado"}</td>
+              <td data-label="Acción">
                 {day.status === "open" ? (
-                  <button className="secondary" type="button" onClick={() => void run("close_service_day", { service_date: day.service_date })}>
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={() => void run("close_service_day", { service_date: day.service_date })}
+                  >
                     Cerrar
                   </button>
                 ) : (
-                  <button className="secondary" type="button" onClick={() => void run("open_service_day", { service_date: day.service_date, capacity: day.capacity })}>
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={() => void run("open_service_day", { service_date: day.service_date, capacity: day.capacity })}
+                  >
                     Abrir
                   </button>
                 )}

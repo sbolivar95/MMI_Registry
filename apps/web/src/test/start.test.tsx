@@ -11,6 +11,7 @@ describe("patient start", () => {
         <StartPage />
       </MemoryRouter>,
     );
+    expect(screen.getByRole("img", { name: "Medical Ministry International" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Crear un registro" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ya me registré" })).toBeInTheDocument();
   });

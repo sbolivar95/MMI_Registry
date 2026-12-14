@@ -1,4 +1,4 @@
-import { COPY, classifyRpcFailure, formatSecretCode, nextReplayStep, normalizeComplement, normalizeIdentifierValue, placesLeft, snapshotMiss } from "@mmi/shared";
+import { ACTION_LABELS, COPY, classifyRpcFailure, emailCopySent, formatSecretCode, nextReplayStep, normalizeComplement, normalizeIdentifierValue, placesLeft, snapshotMiss } from "@mmi/shared";
 import { describe, expect, it } from "vitest";
 
 describe("registry rules", () => {
@@ -48,5 +48,7 @@ describe("registry rules", () => {
     expect(placesLeft(1)).toBe("Queda 1 lugar.");
     expect(placesLeft(4)).toBe("Quedan 4 lugares.");
     expect(snapshotMiss("11 de diciembre, 09:40")).toContain("11 de diciembre, 09:40");
+    expect(emailCopySent("ana@example.com")).toBe("También enviamos una copia a ana@example.com.");
+    expect(ACTION_LABELS.register_patient).toBe("Registrar paciente");
   });
 });

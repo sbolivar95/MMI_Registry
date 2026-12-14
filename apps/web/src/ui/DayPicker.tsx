@@ -1,0 +1,46 @@
+import { placesLeft } from "@mmi/shared";
+import { formatCivilDate } from "../lib/format";
+
+export type OpenDay = { service_date: string; remaining: number };
+
+export function DayPicker({
+  days,
+  value,
+  onChange,
+  exclude,
+  error,
+  name = "service_date",
+}: {
+  days: OpenDay[];
+  value: string;
+  onChange: (date: string) => void;
+  exclude?: string;
+  error?: string;
+  name?: string;
+}) {
+  const options = days.filter((day) => day.service_date !== exclude && day.remaining > 0);
+  return (
+    <fieldset className="stack">
+      <legend>Elija el día</legend>
+      {options.length === 0 ? <p>No hay días con lugares en este momento.</p> : null}
+      {options.map((day) => (
+        <label className="day-option" key={day.service_date}>
+          <span>
+            <strong>{formatCivilDate(day.service_date)}</strong>
+            <br />
+            {placesLeft(day.remaining)}
+          </span>
+          <input
+            type="radio"
+            name={name}
+            value={day.service_date}
+            checked={value === day.service_date}
+            onChange={() => onChange(day.service_date)}
+            aria-invalid={error ? true : undefined}
+          />
+        </label>
+      ))}
+      {error ? <p className="field-error">{error}</p> : null}
+    </fieldset>
+  );
+}

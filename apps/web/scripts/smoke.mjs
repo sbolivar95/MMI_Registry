@@ -9,6 +9,9 @@ const page = await browser.newPage();
 const failures = [];
 
 await page.goto(base + "/", { waitUntil: "networkidle" });
+if (!(await page.getByRole("img", { name: "Medical Ministry International" }).count())) {
+  failures.push("missing MMI logo");
+}
 for (const name of ["Crear un registro", "Ya me registré"]) {
   if (!(await page.getByRole("link", { name }).count())) failures.push(`missing link ${name}`);
 }
@@ -25,6 +28,9 @@ await page.context().setOffline(false);
 await page.goto(base + "/admin/entrar", { waitUntil: "networkidle" });
 if (!(await page.getByRole("heading", { name: "Entrar al registro" }).count())) failures.push("missing admin login");
 if (!(await page.getByLabel("Correo").count())) failures.push("missing email field");
+if (!(await page.getByRole("img", { name: "Medical Ministry International" }).count())) {
+  failures.push("missing admin login logo");
+}
 
 await browser.close();
 if (failures.length) {

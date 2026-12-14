@@ -72,7 +72,7 @@ Build the release APK from the Capacitor Android project. Do not build an Androi
 
 ## Repository
 
-Create this layout when the app is scaffolded. Do not create it as part of the docs-only step.
+The repository already uses this layout. Do not add a second app or a second backend beside it.
 
 ```
 apps/web                         Patient routes and admin routes

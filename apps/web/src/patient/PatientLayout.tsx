@@ -1,45 +1,46 @@
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { COPY } from "@mmi/shared";
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { BrandMark } from "../ui/BrandMark";
+import { Notice } from "../ui/Notice";
+import { useOnline } from "../ui/useOnline";
 
 export function PatientLayout({
   step,
   title,
   next,
+  brandSize = "patient",
   children,
 }: {
   step?: string;
   title: string;
   next?: string;
+  brandSize?: "start" | "patient";
   children: ReactNode;
 }) {
-  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const online = useOnline();
+  const atHome = useLocation().pathname === "/";
+
   return (
     <div className="patient-shell">
       <main className="patient-main">
-        <p className="no-print">
-          <Link to="/">Inicio</Link>
-        </p>
-        {step ? <p className="step">{step}</p> : null}
-        <h1>{title}</h1>
-        {next ? <p className="lede">{next}</p> : null}
-        {offline ? <p className="error">{COPY.patientOffline}</p> : children}
+        <div className="patient-panel">
+          <div className="patient-brand">
+            <BrandMark size={brandSize} />
+            <p className="patient-kicker">Registro hospitalario</p>
+          </div>
+          {atHome ? null : (
+            <p className="patient-home no-print">
+              <Link to="/">Inicio</Link>
+            </p>
+          )}
+          {step ? <p className="step">{step}</p> : null}
+          <h1>{title}</h1>
+          {next ? <p className="lede">{next}</p> : null}
+          {online ? children : <Notice>{COPY.patientOffline}</Notice>}
+        </div>
+        <p className="patient-footer no-print">Medical Ministry International</p>
       </main>
     </div>
-  );
-}
-
-export function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <label>
-      {label}
-      {children}
-    </label>
   );
 }

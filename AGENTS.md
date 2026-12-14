@@ -2,7 +2,7 @@
 
 Read this file before changing MMI Registry. The product docs under [docs/](docs/) are the source of truth. This file is the short list of rules that are easy to break.
 
-The app is not scaffolded yet. Do not invent a second stack beside [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Do not invent a second stack beside [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The app lives in `apps/web`, `supabase/`, and `packages/shared`.
 
 ## Invariants
 
@@ -24,10 +24,23 @@ The app is not scaffolded yet. Do not invent a second stack beside [docs/ARCHITE
 | Workflow, roles, capacity, who may see a record | [docs/PRODUCT.md](docs/PRODUCT.md), then schema and UI if they follow |
 | Tables, keys, audit actions | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) in the same change as the migration |
 | What a device downloads or replays | [docs/OFFLINE.md](docs/OFFLINE.md) |
-| Layout, type size, print sheet | [docs/UI.md](docs/UI.md) |
+| Layout, type size, print sheet, visual identity | [docs/UI.md](docs/UI.md) |
 | A new library or a new deployable | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first |
 
-## Repo shape to create later
+## UI on every new screen
+
+Read [docs/UI.md](docs/UI.md) before adding or changing a screen. Reuse the CSS variables in `apps/web/src/styles.css` and the components in `apps/web/src/ui`. Do not invent a second palette, type scale, or control style.
+
+When a screen is new or restyled:
+
+- Keep patient routes and admin routes on separate layouts. Do not put a staff control on a patient route.
+- Use the MMI navy and aqua tokens. Body text stays dark on a light surface. Color is not the only way to show state.
+- Patient type is at least `1.25rem` with a primary action at least `3.5rem` tall. Admin type may be denser; touch targets stay at least `2.75rem`.
+- Every control has a visible label. Placeholders do not replace labels. Show keyboard focus. Keep one `h1`.
+- Patient errors appear next to the field and again in one summary. Offline and print copy follow [docs/UI.md](docs/UI.md) and [docs/OFFLINE.md](docs/OFFLINE.md) word for word.
+- Check a phone width, a tablet width, and a laptop width. Check the offline or print state when that screen has one.
+
+## Repo shape
 
 ```
 apps/web                         React routes for patients and staff
@@ -48,3 +61,4 @@ Queued admin calls must use an RPC name and a Zod schema from `packages/shared`.
 - Offline search copy follows [docs/OFFLINE.md](docs/OFFLINE.md): a miss on a stale snapshot is not "this person is not registered."
 - An offline print is marked provisional until the server assigns the ticket number.
 - The Android release is a signed APK. The signing key is not in git. iOS is the website.
+- A new screen uses the shared MMI tokens and `apps/web/src/ui` components, keeps the two layouts apart, and still meets the type, contrast, label, focus, and touch-target rules in [docs/UI.md](docs/UI.md).

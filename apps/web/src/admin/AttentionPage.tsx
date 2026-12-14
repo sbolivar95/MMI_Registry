@@ -1,3 +1,4 @@
+import { actionLabel } from "@mmi/shared";
 import { useEffect, useState } from "react";
 import { db, type OutboxItem } from "../lib/db";
 import { discardOutboxItem, replayQueue, retryOutboxItem } from "../lib/sync";
@@ -30,8 +31,10 @@ function Queue() {
       </button>
       {items.length === 0 ? <p>No hay acciones pendientes.</p> : null}
       {items.map((item) => (
-        <article className="banner" key={item.idempotencyKey}>
-          <p>{item.rpcName} · {item.status}</p>
+        <article className={item.status === "needs_attention" ? "notice notice-error" : "desk-card"} key={item.idempotencyKey}>
+          <p>
+            <strong>{actionLabel(item.rpcName)}</strong> · {statusLabel(item.status)}
+          </p>
           {item.lastError ? <p>{item.lastError}</p> : null}
           {item.status === "needs_attention" ? (
             <div className="row">
@@ -47,4 +50,11 @@ function Queue() {
       ))}
     </section>
   );
+}
+
+function statusLabel(status: OutboxItem["status"]) {
+  if (status === "needs_attention") return "necesita revisión";
+  if (status === "pending") return "en espera";
+  if (status === "sending") return "enviando";
+  return "enviada";
 }

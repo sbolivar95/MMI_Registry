@@ -2,6 +2,7 @@ import { PERMISSION_KEYS, PERMISSION_LABELS, type PermissionKey } from "@mmi/sha
 import { useEffect, useState, type FormEvent } from "react";
 import { callRpc, RpcError } from "../lib/rpc";
 import { requireClient } from "../lib/supabase";
+import { Notice } from "../ui/Notice";
 import { AdminShell } from "./AdminShell";
 
 type StaffRow = {
@@ -70,24 +71,38 @@ function Permissions() {
     await load();
   }
 
-  if (!online) return <p className="error">Crear usuarios y cambiar permisos necesita internet.</p>;
+  if (!online) return <Notice>Crear usuarios y cambiar permisos necesita internet.</Notice>;
 
   return (
     <section className="stack">
       <h1>Personal y permisos</h1>
-      {error ? <p className="error" role="alert">{error}</p> : null}
-      <form className="row" onSubmit={(event) => void createUser(event)}>
-        <label>Nombre<input name="display_name" required /></label>
-        <label>Correo<input name="email" type="email" required /></label>
-        <label>Contraseña<input name="password" type="password" minLength={8} required /></label>
-        <button className="primary" type="submit">Crear usuario</button>
+      {error ? <Notice>{error}</Notice> : null}
+      <form className="desk-card row" onSubmit={(event) => void createUser(event)}>
+        <label>
+          Nombre
+          <input name="display_name" required />
+        </label>
+        <label>
+          Correo
+          <input name="email" type="email" required />
+        </label>
+        <label>
+          Contraseña
+          <input name="password" type="password" minLength={8} required />
+        </label>
+        <button className="primary" type="submit">
+          Crear usuario
+        </button>
       </form>
       {staff.map((person) => (
-        <article key={person.id} className="stack">
+        <article key={person.id} className="desk-card stack">
           <h2>{person.display_name}</h2>
-          <p className="muted">{person.email}{person.is_super_admin ? " · super admin" : ""}</p>
+          <p className="muted">
+            {person.email}
+            {person.is_super_admin ? " · super admin" : ""}
+          </p>
           {person.is_super_admin ? null : (
-            <ul>
+            <ul className="permission-list">
               {PERMISSION_KEYS.map((key) => {
                 const enabled = person.permissions.includes(key);
                 return (

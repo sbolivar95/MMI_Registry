@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ensureDevice } from "../lib/db";
-import { supabase, isConfigured } from "../lib/supabase";
+import { isConfigured, supabase } from "../lib/supabase";
 import { refreshSnapshot } from "../lib/sync";
+import { BrandMark } from "../ui/BrandMark";
+import { Notice } from "../ui/Notice";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -34,12 +36,16 @@ export function LoginPage() {
   }
 
   return (
-    <main className="admin-shell">
-      <form className="narrow stack" onSubmit={onSubmit}>
+    <main className="admin-shell login-shell">
+      <form className="login-card stack" onSubmit={onSubmit}>
+        <div className="login-brand">
+          <BrandMark size="patient" />
+        </div>
         <h1>Entrar al registro</h1>
-        {!isConfigured ? <p className="error">Falta la configuración de Supabase en este dispositivo.</p> : null}
-        {!navigator.onLine ? <p className="error">Para entrar la primera vez se necesita internet.</p> : null}
-        {error ? <p className="error" role="alert">{error}</p> : null}
+        <p className="muted login-lede">Personal de Medical Ministry International</p>
+        {!isConfigured ? <Notice>Falta la configuración de Supabase en este dispositivo.</Notice> : null}
+        {!navigator.onLine ? <Notice>Para entrar la primera vez se necesita internet.</Notice> : null}
+        {error ? <Notice>{error}</Notice> : null}
         <label>
           Correo
           <input name="email" type="email" autoComplete="username" required />

@@ -3,7 +3,7 @@
   "short_name": "MMI",
   "start_url": "/admin",
   "display": "standalone",
-  "background_color": "#f3f4f6",
-  "theme_color": "#111827",
+  "background_color": "#F3F6F8",
+  "theme_color": "#003B64",
   "lang": "es-BO"
 }

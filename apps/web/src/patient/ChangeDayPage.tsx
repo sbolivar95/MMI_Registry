@@ -1,8 +1,9 @@
-import { placesLeft } from "@mmi/shared";
 import { useEffect, useState, type FormEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { formatCivilDate } from "../lib/format";
 import { callRpc, RpcError } from "../lib/rpc";
+import { DayPicker } from "../ui/DayPicker";
+import { ErrorSummary, Notice } from "../ui/Notice";
 import { PatientLayout } from "./PatientLayout";
 
 type ChangeState = {
@@ -18,6 +19,7 @@ export function ChangeDayPage() {
   const [days, setDays] = useState<{ service_date: string; remaining: number }[]>([]);
   const [chosen, setChosen] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [dayError, setDayError] = useState<string | undefined>();
   const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,6 +31,9 @@ export function ChangeDayPage() {
     return (
       <PatientLayout title="Primero consulte su registro">
         <p>Vuelva a buscar con su cédula y su código.</p>
+        <Link className="secondary choice" to="/consultar">
+          Consultar registro
+        </Link>
       </PatientLayout>
     );
   }
@@ -36,6 +41,12 @@ export function ChangeDayPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!state) return;
+    if (!chosen) {
+      setDayError("Elija un día con lugares.");
+      setError(null);
+      return;
+    }
+    setDayError(undefined);
     setError(null);
     try {
       const result = await callRpc<{ service_date: string; ticket_number: number }>("change_registration_day", {
@@ -52,6 +63,8 @@ export function ChangeDayPage() {
     }
   }
 
+  const summary = [dayError, error].filter((message): message is string => Boolean(message));
+
   return (
     <PatientLayout
       step="Paso 2 de 2"
@@ -59,20 +72,19 @@ export function ChangeDayPage() {
       next="El día anterior queda libre cuando guarda el cambio."
     >
       <p>Día actual: {formatCivilDate(state.service_date)}</p>
-      {error ? <p className="error" role="alert">{error}</p> : null}
-      {saved ? <p>El día quedó guardado: {saved} El día anterior quedó libre.</p> : null}
-      <form className="stack" onSubmit={onSubmit}>
-        {days.filter((day) => day.service_date !== state.service_date).map((day) => (
-          <label className="day-option" key={day.service_date}>
-            <span>
-              <strong>{formatCivilDate(day.service_date)}</strong>
-              <br />
-              {placesLeft(day.remaining)}
-            </span>
-            <input type="radio" name="day" required checked={chosen === day.service_date} onChange={() => setChosen(day.service_date)} />
-          </label>
-        ))}
-        <button className="primary" type="submit" disabled={!chosen}>Guardar el cambio</button>
+      <ErrorSummary messages={summary} />
+      {saved ? <Notice tone="ok">El día quedó guardado: {saved} El día anterior quedó libre.</Notice> : null}
+      <form className="stack" onSubmit={onSubmit} noValidate>
+        <DayPicker
+          days={days}
+          value={chosen}
+          onChange={setChosen}
+          exclude={state.service_date}
+          error={dayError}
+        />
+        <button className="primary" type="submit" disabled={!chosen}>
+          Guardar el cambio
+        </button>
       </form>
     </PatientLayout>
   );
