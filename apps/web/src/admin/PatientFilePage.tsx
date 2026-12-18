@@ -1,36 +1,29 @@
-import { actionLabel, COPY } from "@mmi/shared";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { db, type OutboxItem, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
-import { cedulaLabel, fullName } from "../lib/format";
-import { callRpc } from "../lib/rpc";
+import { db, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
+import { fullName, identityLabel } from "../lib/format";
 import { deviceFields, submitMutation } from "../lib/sync";
+import { IntakeSummary } from "../ui/intake";
 import { PrintSheet } from "../ui/PrintSheet";
-import { AdminShell } from "./AdminShell";
-
-type Activity = {
-  action: string;
-  actor_type: string;
-  server_timestamp: string;
-  before: Record<string, unknown> | null;
-  after: Record<string, unknown> | null;
-};
+import { StaffCodeShare } from "../ui/StaffCodeShare";
+import { AdminShell, RequireKey, useStaff } from "./AdminShell";
 
 export function PatientFilePage() {
   return (
     <AdminShell>
-      <File />
+      <RequireKey permission="patients.search">
+        <File />
+      </RequireKey>
     </AdminShell>
   );
 }
 
 function File() {
   const { id } = useParams();
+  const { can } = useStaff();
   const [patient, setPatient] = useState<PatientRecord | null>(null);
   const [registration, setRegistration] = useState<RegistrationRecord | null>(null);
   const [day, setDay] = useState<ServiceDay | null>(null);
-  const [activity, setActivity] = useState<Activity[] | null>(null);
-  const [queued, setQueued] = useState<OutboxItem[]>([]);
   const [code, setCode] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -48,22 +41,6 @@ function File() {
           .first();
         setRegistration(current ?? null);
         if (current) setDay((await db.days.get(current.service_day_id)) ?? null);
-        const localQueue = await db.outbox.toArray();
-        setQueued(
-          localQueue.filter((item) => {
-            const args = item.args;
-            return (
-              args.patient_id === found.id ||
-              args.registration_id === current?.id ||
-              (typeof args.identifier_value === "string" && args.identifier_value === found.identifier_value)
-            );
-          }),
-        );
-        if (!found.local && navigator.onLine) {
-          await submitMutation("record_patient_view", { patient_id: found.id, ...(await deviceFields()) }).catch(() => undefined);
-          const rows = await callRpc<Activity[]>("patient_activity", { patient_id: found.id }).catch(() => null);
-          setActivity(rows);
-        }
       } finally {
         setLoaded(true);
       }
@@ -74,79 +51,76 @@ function File() {
   if (!patient || !registration) return <p>No está en la copia de este dispositivo.</p>;
 
   const provisional = registration.ticket_number == null;
-  const variant = code ? "registration" : provisional ? "provisional" : "arrival";
 
   return (
     <div className="stack">
+      {code ? (
+        <StaffCodeShare
+          code={code}
+          phone={patient.chart?.phone_primary}
+          onDismiss={() => setCode(null)}
+        />
+      ) : null}
       <PrintSheet
-        variant={variant}
+        variant={provisional ? "provisional" : "arrival"}
         patientName={fullName(patient)}
-        cedula={cedulaLabel(patient.identifier_value, patient.identifier_complement)}
+        cedula={identityLabel(patient.identifier_value, patient.identifier_complement, patient.identifier_type)}
         serviceDate={day?.service_date ?? ""}
-        ticketNumber={registration.ticket_number}
-        secretCode={code}
+        extra={
+          patient.chart ? (
+            <IntakeSummary chart={patient.chart} />
+          ) : (
+            <p>La ficha de pre-registro no está en esta copia.</p>
+          )
+        }
         actions={
           <>
-            <button className="primary" type="button" onClick={() => window.print()}>
-              Imprimir hoja
-            </button>
-            <button
-              className="secondary"
-              type="button"
-              onClick={() => {
-                if (!registration || registration.local) return;
-                void (async () => {
-                  await submitMutation("cancel_registration", {
-                    registration_id: registration.id,
-                    version: registration.version,
-                    ...(await deviceFields()),
-                  });
-                })();
-              }}
-            >
-              Cancelar registro
-            </button>
-            <button
-              className="secondary"
-              type="button"
-              onClick={() => {
-                if (patient.local) return;
-                void (async () => {
-                  const result = await submitMutation("reissue_secret_code", {
-                    patient_id: patient.id,
-                    ...(await deviceFields()),
-                  });
-                  if (result && typeof result === "object" && "secret_code" in result) {
-                    setCode(String(result.secret_code));
-                  }
-                })();
-              }}
-            >
-              Nuevo código
-            </button>
+            {can("patients.print") ? (
+              <button className="primary" type="button" onClick={() => window.print()}>
+                Imprimir hoja
+              </button>
+            ) : null}
+            {can("patients.register") ? (
+              <>
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => {
+                    if (!registration || registration.local) return;
+                    void (async () => {
+                      await submitMutation("cancel_registration", {
+                        registration_id: registration.id,
+                        version: registration.version,
+                        ...(await deviceFields()),
+                      });
+                    })();
+                  }}
+                >
+                  Cancelar registro
+                </button>
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => {
+                    if (patient.local) return;
+                    void (async () => {
+                      const result = await submitMutation("reissue_secret_code", {
+                        patient_id: patient.id,
+                        ...(await deviceFields()),
+                      });
+                      if (result && typeof result === "object" && "secret_code" in result) {
+                        setCode(String(result.secret_code));
+                      }
+                    })();
+                  }}
+                >
+                  Nuevo código
+                </button>
+              </>
+            ) : null}
           </>
         }
       />
-      <section className="desk-card stack no-print">
-        <h2>Actividad</h2>
-        {activity == null ? <p>{COPY.historyNeedsInternet}</p> : null}
-        <ul>
-          {(activity ?? []).map((row) => (
-            <li key={`${row.action}-${row.server_timestamp}`}>
-              {row.action} · {row.actor_type}
-            </li>
-          ))}
-          {activity == null
-            ? queued
-                .filter((item) => item.status !== "synced")
-                .map((item) => (
-                  <li key={item.idempotencyKey}>
-                    {actionLabel(item.rpcName)} · {item.status}
-                  </li>
-                ))
-            : null}
-        </ul>
-      </section>
     </div>
   );
 }

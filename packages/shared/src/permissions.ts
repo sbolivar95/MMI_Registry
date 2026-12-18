@@ -4,7 +4,6 @@ export const PERMISSION_KEYS = [
   "patients.register",
   "patients.search",
   "patients.print",
-  "patients.activity.read",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -15,5 +14,13 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   "patients.register": "Registrar, cancelar y emitir códigos",
   "patients.search": "Buscar pacientes",
   "patients.print": "Imprimir la hoja",
-  "patients.activity.read": "Ver la actividad del paciente",
 };
+
+export function can(
+  profile: { is_super_admin: boolean; permissions: readonly string[] } | null | undefined,
+  key: PermissionKey,
+): boolean {
+  if (!profile) return false;
+  if (profile.is_super_admin) return true;
+  return profile.permissions.includes(key);
+}

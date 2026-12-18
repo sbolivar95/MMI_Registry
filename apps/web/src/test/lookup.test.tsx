@@ -1,0 +1,110 @@
+import { storedIntake } from "@mmi/shared";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ChangeDayPage } from "../patient/ChangeDayPage";
+import { LookupPage } from "../patient/LookupPage";
+import { RegistrationPage } from "../patient/RegistrationPage";
+import { RpcError } from "../lib/rpc";
+
+const callRpc = vi.fn();
+
+vi.mock("../lib/rpc", () => ({
+  callRpc: (...args: unknown[]) => callRpc(...args),
+  RpcError: class RpcError extends Error {
+    code: string | null;
+    constructor(message: string, _kind: string, code: string | null) {
+      super(message);
+      this.code = code;
+    }
+  },
+}));
+
+vi.mock("../lib/supabase", () => ({
+  isConfigured: true,
+}));
+
+const view = {
+  given_names: "María",
+  first_surname: "López",
+  second_surname: "",
+  identifier_value: "1234567",
+  identifier_complement: "",
+  email: "",
+  service_date: "2026-12-15",
+  version: 1,
+  registration_id: "reg-1",
+  chart: storedIntake({
+    birth_date: "1962-03-14",
+    has_disability: false,
+    address: "Calle 1",
+    occupation: "Comerciante",
+    has_glasses: true,
+    gender: "F",
+    phone_primary: "70000000",
+    has_allergies: true,
+    allergy_detail: "Penicilina",
+    main_problems: ["poor_vision_far"],
+    history: ["diabetes"],
+  }),
+};
+
+function renderFlow() {
+  return render(
+    <MemoryRouter initialEntries={["/consultar"]}>
+      <Routes>
+        <Route path="/consultar" element={<LookupPage />} />
+        <Route path="/mi-registro" element={<RegistrationPage />} />
+        <Route path="/cambiar" element={<ChangeDayPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("patient lookup", () => {
+  beforeEach(() => {
+    callRpc.mockReset();
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    window.print = vi.fn();
+  });
+
+  it("opens the registration from the cédula and asks for the code before printing or changing the day", async () => {
+    callRpc.mockImplementation(async (name: string, args: { secret_code?: string }) => {
+      if (name === "list_open_days") return [];
+      if (name === "lookup_registration" && args.secret_code !== "482193") {
+        throw new RpcError("No encontramos un registro con esos datos.", "attention", "not_found");
+      }
+      return view;
+    });
+
+    renderFlow();
+    expect(screen.queryByLabelText(/^Código secreto/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Cédula de identidad"), { target: { value: "1234567" } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar mi registro" }));
+
+    expect(await screen.findByRole("heading", { name: "María López" })).toBeInTheDocument();
+    expect(screen.getByText("Cédula: 1234567")).toBeInTheDocument();
+    expect(screen.getByText("Lentes")).toBeInTheDocument();
+    expect(screen.queryByText(/Número/)).not.toBeInTheDocument();
+    expect(callRpc).toHaveBeenCalledWith("find_registration", {
+      identifier_value: "1234567",
+      identifier_complement: "",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Imprimir" }));
+    expect((await screen.findAllByText("Escriba el código de la foto.")).length).toBeGreaterThan(1);
+    expect(window.print).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/^Código secreto/), { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar el día" }));
+    expect(await screen.findByText("Revise el código de la foto.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Cambie su día" })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^Código secreto/), { target: { value: "482193" } });
+    fireEvent.click(screen.getByRole("button", { name: "Imprimir" }));
+    await waitFor(() => expect(window.print).toHaveBeenCalledOnce());
+
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar el día" }));
+    expect(await screen.findByRole("heading", { name: "Cambie su día" })).toBeInTheDocument();
+  });
+});

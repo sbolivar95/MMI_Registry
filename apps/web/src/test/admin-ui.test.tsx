@@ -1,9 +1,11 @@
-import { freshnessLabel, snapshotMiss } from "@mmi/shared";
+import { can, COPY, freshnessLabel, snapshotMiss } from "@mmi/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminHome } from "../admin/AdminHome";
+import { DaysPage } from "../admin/DaysPage";
 import { formatSnapshotTime } from "../lib/format";
+import { refreshSnapshot } from "../lib/sync";
 
 const downloadedAt = "2026-12-11T13:40:00.000Z";
 
@@ -17,7 +19,7 @@ const snapshot = {
     email: "ana@hospital.example",
     display_name: "Ana",
     is_super_admin: false,
-    permissions: [],
+    permissions: ["patients.search"],
   },
 };
 
@@ -89,7 +91,11 @@ vi.mock("../lib/db", () => ({
 
 describe("staff desk", () => {
   beforeEach(() => {
+    localStorage.removeItem("mmi-sidebar-collapsed");
+    vi.mocked(refreshSnapshot).mockClear();
     Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    snapshot.profile.is_super_admin = false;
+    snapshot.profile.permissions = ["patients.search"];
   });
 
   it("shows snapshot time, queue count, and a provisional search hit", async () => {
@@ -110,6 +116,53 @@ describe("staff desk", () => {
     expect(screen.getByText("provisional")).toBeInTheDocument();
   });
 
+  it("shows the staff name and Salir", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Ana")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    expect(screen.queryByText("ana@hospital.example")).not.toBeInTheDocument();
+  });
+
+  it("downloads a fresh snapshot from Actualizar", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Actualizar" }));
+    await waitFor(() => expect(refreshSnapshot).toHaveBeenCalledTimes(1));
+  });
+
+  it("leaves the copy in place when Actualizar has no connection", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Actualizar" }));
+    expect(await screen.findByText(COPY.snapshotRefreshOffline)).toBeInTheDocument();
+    expect(refreshSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("shrinks the sidebar to icons and keeps each section name", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Contraer menú" }));
+    expect(document.querySelector(".admin-shell")).toHaveClass("is-collapsed");
+    expect(screen.getByRole("link", { name: "Buscar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ampliar menú" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actualizar" })).toBeInTheDocument();
+  });
+
   it("uses the offline miss sentence when the snapshot has no match", async () => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     render(
@@ -125,5 +178,61 @@ describe("staff desk", () => {
     await waitFor(() => {
       expect(screen.getByText(snapshotMiss(when))).toBeInTheDocument();
     });
+  });
+
+  it("lets a super admin with no permission rows open Días", async () => {
+    snapshot.profile.is_super_admin = true;
+    snapshot.profile.permissions = [];
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("link", { name: "Días" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Permisos" })).toBeInTheDocument();
+  });
+
+  it("lets a super admin open a day without stored keys", async () => {
+    snapshot.profile.is_super_admin = true;
+    snapshot.profile.permissions = [];
+    render(
+      <MemoryRouter initialEntries={["/admin/dias"]}>
+        <DaysPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("button", { name: "Abrir día" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Guardar cupo" })).toBeInTheDocument();
+  });
+
+  it("blocks Días on a direct URL without the keys", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/dias"]}>
+        <DaysPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: COPY.forbidden })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Abrir día" })).not.toBeInTheDocument();
+  });
+
+  it("hides Días when ordinary staff lack days.manage", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Buscar" })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("link", { name: "Días" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Registrar" })).not.toBeInTheDocument();
+  });
+
+  it("treats an enabled super admin as having every key", () => {
+    expect(can({ is_super_admin: true, permissions: [] }, "days.manage")).toBe(true);
+    expect(can({ is_super_admin: true, permissions: [] }, "capacity.manage")).toBe(true);
+    expect(can({ is_super_admin: false, permissions: [] }, "days.manage")).toBe(false);
+    expect(can({ is_super_admin: false, permissions: ["days.manage"] }, "days.manage")).toBe(true);
+    expect(can(null, "patients.search")).toBe(false);
+    expect(COPY.forbidden).toBe("No tiene permiso para esta acción.");
   });
 });

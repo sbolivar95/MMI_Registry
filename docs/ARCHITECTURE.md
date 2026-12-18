@@ -18,7 +18,7 @@ flowchart TD
   refresh --> snapshot
 ```
 
-- The patient site calls three Supabase functions, and only while online.
+- The patient site calls Supabase functions, and only while online.
 - The admin app calls Supabase when it can. It also keeps a snapshot and a queue of function calls in IndexedDB.
 - Postgres is the only shared database. Devices do not sync with each other.
 - After a successful replay, the device replaces its snapshot with a new download. It does not merge field-by-field.
@@ -37,10 +37,10 @@ Offline behavior is "download what the desk needs, save the function calls, send
 | Backend | Supabase | Hosted Postgres, staff Auth, SQL functions, and Storage later for medical files |
 | On-device data | Dexie on IndexedDB | Snapshot and outbox survive reloads. The service worker caches the app shell only |
 | Staff login | Supabase Auth | Email and password. The client stores the session in IndexedDB so the installed app can reopen offline |
-| Mutations | Postgres functions called with `supabase.rpc` | One function, one transaction: capacity, ticket number, audit row, idempotency |
+| Mutations | Postgres functions called with `supabase.rpc` | One function, one transaction: capacity, ticket number, idempotency |
 | Schema | SQL migrations in `supabase/migrations` | Applied with the Supabase CLI. Types are generated from the project |
 | Queue contracts | Zod in `packages/shared` | The outbox validates arguments before it stores a call |
-| New staff accounts | One Edge Function, `create-staff-user` | The browser never holds the service-role key. Creating an Auth user needs that key |
+| New staff accounts | Edge Functions `create-staff-user` and `manage-staff-user` | The browser never holds the service-role key. Creating an Auth user, setting a password, banning, and deleting an Auth user need that key |
 
 Leave these out of v1:
 
@@ -79,6 +79,7 @@ apps/web                         Patient routes and admin routes
 apps/web/android                 Capacitor Android project. Release builds produce the signed APK
 supabase/migrations              SQL schema, functions, and grants
 supabase/functions/create-staff-user
+supabase/functions/manage-staff-user
 packages/shared                  Permission keys, RPC names, Zod arguments
 ```
 
@@ -103,20 +104,25 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 | `open_service_day` | Staff, `days.manage` | Yes |
 | `close_service_day` | Staff, `days.manage` | Yes |
 | `set_capacity` | Staff, `capacity.manage` | Yes |
-| `record_patient_view` | Staff, `patients.search` | Yes |
-| `patient_activity` | Staff, `patients.activity.read` | No. History is online only |
+| `record_patient_view` | Unused by the patient file. A device that already queued it still succeeds and stores nothing | Yes |
 | `grant_permission` | Super admin | No. User administration is online only |
 | `revoke_permission` | Super admin | No |
 | `list_staff` | Super admin | No |
-| `register_self` | Patient site, anon | No |
-| `lookup_registration` | Patient site, anon | No |
-| `change_registration_day` | Patient site, anon | No |
+| `register_self` | Patient site, anon. New people only. A cédula that already exists is refused | No |
+| `identify_patient` | Patient site, anon. Looks up a cédula before the form | No |
+| `identify_patient_by_name` | Patient site, anon. Exact name and birth date, `none` rows only | No |
+| `book_return_visit` | Patient site, anon. New cupo for a known person. Does not rewrite the chart | No |
+| `find_registration` | Patient site, anon | No |
+| `lookup_registration` | Patient site, anon. Checks the secret code before print or a day change | No |
+| `change_registration_day` | Patient site, anon. Refuses a day that is already before today | No |
 
-`create-staff-user` is an Edge Function, not an RPC. It checks that the caller is the super admin, creates the Auth user with the service role, then inserts `staff_profiles` and the six permission rows. It is online only.
+`create-staff-user` is an Edge Function, not an RPC. It checks that the caller is the super admin, creates the Auth user with the service role, then inserts `staff_profiles` and the five permission rows. It is online only.
+
+`manage-staff-user` is the other Auth Edge Function. It checks that the caller is the super admin, then disables, enables, deletes, or sets a new password for a staff user. Disable writes `disabled_at` and bans the Auth user. Enable reverses both. Delete removes dependent staff rows as described in [DATA_MODEL.md](DATA_MODEL.md), then deletes the profile and the Auth user. Neither function is queued.
 
 `is_super_admin` is a column on `staff_profiles`, true only for the seeded account in v1. It is not a permission key, so the permission screen cannot give it away.
 
-The seed grants every staff user, including the super admin, all six operational keys. The key list is in [DATA_MODEL.md](DATA_MODEL.md).
+The seed grants every staff user, including the super admin, all five operational keys. An enabled super admin also passes `has_permission` for every key without those rows. `download_snapshot` then returns all five keys for that account. The key list is in [DATA_MODEL.md](DATA_MODEL.md).
 
 ## Time
 
@@ -136,17 +142,17 @@ Display dates and the snapshot freshness time in `America/La_Paz` with Spanish c
 - If the refresh fails, the queue stays on the device until that staff user signs in again. Do not replay the queue with the anon key.
 - Signing out clears the Supabase session. It also clears the local snapshot and the queue only after the queue is empty, or after the user confirms that pending calls will be discarded. Discarding pending calls does not delete rows already in Supabase.
 
-Patient flows have no Supabase Auth user. `lookup_registration` and `change_registration_day` receive the cédula and the secret code. The function compares the code to a hash and rate-limits attempts. Unknown cédula and wrong code return the same response, so the call does not reveal who is registered.
+Patient flows have no Supabase Auth user. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person stored without a cédula, only when the complete name and birth date hit exactly one row. `book_return_visit` takes a new cupo for that person and leaves the chart as it is. `lookup_registration` and `change_registration_day` also receive the secret code. The function compares the code to a hash and rate-limits attempts. A wrong code does not print the sheet or change the day.
 
 ## Writes
 
-Every mutation carries an idempotency key generated on the device, or by the patient browser for website writes. The function stores the key with the successful result. Sending the same key and the same arguments again returns the original result and does not create a second registration or a second audit row.
+Every mutation carries an idempotency key generated on the device, or by the patient browser for website writes. The function stores the key with the successful result. Sending the same key and the same arguments again returns the original result and does not create a second registration.
 
 Online admin writes call `supabase.rpc` directly, then refresh the snapshot. If that call times out, the same key and arguments go into the outbox. Replay is then safe if Supabase did receive the first attempt.
 
 Patient writes are online only. A failed patient request shows an error. The patient site does not keep a queue.
 
-Ticket numbers are assigned inside the function that accepts the registration. The client prints a provisional sheet until that response, or a later snapshot, includes the official number. Two offline desks therefore cannot hand out the same official number.
+Ticket numbers are assigned inside the function that accepts the registration and are not shown. Attention is first come, first served. The client prints a provisional sheet until that response includes the secret code. Two offline desks cannot hand out the same number.
 
 Business failures raise a Postgres exception whose message is JSON the admin UI can show in Spanish. PostgREST surfaces that as a client error. The queue treats it as needs-attention. Connection failures and HTTP 5xx stay pending and retry. A business failure is not stored as the idempotent success, so the same key can succeed later, after staff fix the cause (for example by raising capacity).
 
@@ -156,23 +162,23 @@ Postgres is the authority. Replay is ordered per device and stops at the first c
 
 The cases are listed in [OFFLINE.md](OFFLINE.md).
 
-## Audit
+## Activity history
 
-The function writes the audit row in the same transaction as the change it describes. A replayed call uses the same idempotency key, so the transaction commits once. Client timestamps are recorded as the device reported them. Server timestamps are set by the database. Do not trust the device clock as the order of record. The server timestamp is the order.
-
-A trigger rejects `UPDATE` and `DELETE` on `audit_log`.
+v1 does not store activity. `audit_log` is empty. A before-insert trigger discards every new row, and migration `20261214230000_drop_activity_log.sql` deletes the rows that were already there. `patient_activity` is gone. The patient file does not show Actividad. Bring the history back only if the owner asks: drop trigger `audit_log_discard_insert`, recreate the read function, and restore the permission key. A separate trigger still rejects `UPDATE` and `DELETE` on `audit_log`.
 
 ## Medical files later
+
+The ophthalmic pre-registration, the questions through “Have you had”, is stored on `patients`. It is not a file. The doctor exam and the surgical report are not stored in v1.
 
 `patient_documents` is reserved in the schema and has no v1 screen. When it exists, file bytes go to a private Supabase Storage bucket while online. The table stores metadata only. Document bytes are not written into the admin snapshot.
 
 ## Devices and loss
 
-An admin phone or laptop that has opened the app holds a copy of upcoming registrations: names, cédulas, days, and ticket numbers. It also holds a Supabase refresh token. It does not hold secret-code hashes or the service-role key. It may hold a clear secret code only until the confirmed sheet is printed or the staff member leaves that screen, matching [OFFLINE.md](OFFLINE.md).
+An admin phone or laptop that has opened the app holds a copy of upcoming registrations: names, cédulas, the pre-registration chart, days, and ticket numbers. It also holds a Supabase refresh token. It does not hold secret-code hashes or the service-role key. It may hold a clear secret code only until the confirmed sheet is printed or the staff member leaves that screen, matching [OFFLINE.md](OFFLINE.md).
 
 Treat a lost or shared device as a data exposure. The hospital's operational requirement is a lock on the device itself (passcode or disk encryption). The web app cannot enforce that.
 
-Each admin install generates a `device_id` on first launch and sends it with mutations so the audit log can say which desk acted.
+Each admin install generates a `device_id` on first launch and sends it with mutations. The registration row stores that device.
 
 ## Configuration
 
@@ -183,9 +189,9 @@ The web app receives only the public project values:
 | `VITE_SUPABASE_URL` | Project URL |
 | `VITE_SUPABASE_ANON_KEY` | Public anon key. Row access stays closed. Functions do the work |
 
-The service-role key lives only in the `create-staff-user` function environment. The patient-code pepper lives in Supabase Vault. Neither value is committed, and neither is prefixed with `VITE_`.
+The service-role key lives only in the staff Edge Function environment. The patient-code pepper lives in Supabase Vault. Neither value is committed, and neither is prefixed with `VITE_`.
 
-Email provider credentials are added only when a provider is chosen. Until then, the confirmation screen is the delivery mechanism for the code.
+The confirmation screen is the delivery mechanism for the code. A later version may email a copy. No email provider is configured, and the registration form does not ask for an address.
 
 ## Hosting
 

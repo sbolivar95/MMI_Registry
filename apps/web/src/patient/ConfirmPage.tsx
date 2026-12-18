@@ -1,52 +1,65 @@
-import { COPY, emailCopySent } from "@mmi/shared";
+import { COPY, formatSecretCode, normalizeSecretCode } from "@mmi/shared";
+import { useState } from "react";
 import { useLocation } from "react-router-dom";
-import { PrintSheet } from "../ui/PrintSheet";
+import { formatCivilDate } from "../lib/format";
+import { Notice } from "../ui/Notice";
 import { PatientLayout } from "./PatientLayout";
+import { saveWelcomeCard } from "./saveCodeCard";
 
 type Confirmation = {
   service_date?: string;
-  ticket_number?: number;
   secret_code?: string | null;
-  email?: string;
+  given_names?: string;
 };
 
 export function ConfirmPage() {
   const state = (useLocation().state ?? null) as Confirmation | null;
-  if (!state?.secret_code || !state.service_date || !state.ticket_number) {
+  const [saveError, setSaveError] = useState<string | null>(null);
+  if (!state?.secret_code || !state.service_date) {
     return (
-      <PatientLayout title="Su código ya no está en esta página">
+      <PatientLayout brandSize="start" title="Su código ya no está en esta página">
         <p>Si ya tomó la foto, puede cerrar esta página. Si no la tomó, pida un código nuevo en el hospital.</p>
       </PatientLayout>
     );
   }
 
-  const email = state.email?.trim();
+  const name = state.given_names?.trim();
+  const day = formatCivilDate(state.service_date);
+  const code = formatSecretCode(normalizeSecretCode(state.secret_code));
+
+  async function onSave() {
+    setSaveError(null);
+    try {
+      await saveWelcomeCard({
+        kicker: "Lo esperamos el",
+        day,
+        code,
+        notes: [COPY.takePhoto, COPY.staffWillSearch, COPY.keepCode],
+      });
+    } catch {
+      setSaveError("No se pudo guardar el código. Tome una foto de la pantalla.");
+    }
+  }
 
   return (
     <PatientLayout
-      step="Paso 2 de 2"
-      title="Su registro está listo"
+      brandSize="start"
+      step="Paso 3 de 3"
+      title={name ? `${name}, su registro está listo` : "Su registro está listo"}
       next="Tome una foto ahora. Si sale de esta página, el código no vuelve a mostrarse."
     >
-      <PrintSheet
-        variant="registration"
-        patientName=""
-        cedula=""
-        serviceDate={state.service_date}
-        ticketNumber={state.ticket_number}
-        secretCode={state.secret_code}
-        extra={
-          <>
-            {email ? <p>{emailCopySent(email)}</p> : null}
-            <p>{COPY.keepCode}</p>
-          </>
-        }
-        actions={
-          <button className="secondary" type="button" onClick={() => window.print()}>
-            Imprimir esta página
-          </button>
-        }
-      />
+      <section className="welcome stack">
+        <p className="welcome-kicker">Lo esperamos el</p>
+        <p className="welcome-day">{day}</p>
+        <p className="secret">{code}</p>
+        <p>{COPY.takePhoto}</p>
+        <p>{COPY.staffWillSearch}</p>
+        <p>{COPY.keepCode}</p>
+        {saveError ? <Notice>{saveError}</Notice> : null}
+        <button className="secondary no-print" type="button" onClick={() => void onSave()}>
+          Guardar código
+        </button>
+      </section>
     </PatientLayout>
   );
 }

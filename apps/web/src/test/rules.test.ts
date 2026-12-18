@@ -1,4 +1,4 @@
-import { ACTION_LABELS, COPY, classifyRpcFailure, emailCopySent, formatSecretCode, nextReplayStep, normalizeComplement, normalizeIdentifierValue, placesLeft, snapshotMiss } from "@mmi/shared";
+import { ACTION_LABELS, COPY, classifyRpcFailure, formatSecretCode, nextReplayStep, normalizeComplement, normalizeIdentifierValue, patientCodeMessage, placesLeft, snapshotMiss, whatsappShareUrl } from "@mmi/shared";
 import { describe, expect, it } from "vitest";
 
 describe("registry rules", () => {
@@ -7,14 +7,35 @@ describe("registry rules", () => {
     expect(normalizeComplement(" 1a ")).toBe("1A");
   });
 
-  it("formats the secret code in three groups", () => {
+  it("formats a six-digit secret code in two groups", () => {
+    expect(formatSecretCode("482193")).toBe("482-193");
+  });
+
+  it("still groups an older nine-character secret code", () => {
     expect(formatSecretCode("4K7MQ29P3")).toBe("4K7-MQ2-9P3");
+  });
+
+  it("opens WhatsApp to a Bolivia mobile with the code filled in", () => {
+    const message = patientCodeMessage("482-193");
+    expect(message).toBe(
+      "Su código de registro es 482-193. Para consultar o cambiar el día necesitará su cédula y este código.",
+    );
+    expect(whatsappShareUrl(message, "70000000")).toBe(`https://wa.me/59170000000?text=${encodeURIComponent(message)}`);
+    expect(whatsappShareUrl(message, "+591 70000000")).toBe(`https://wa.me/59170000000?text=${encodeURIComponent(message)}`);
+    expect(whatsappShareUrl(message, "")).toBe(`https://wa.me/?text=${encodeURIComponent(message)}`);
   });
 
   it("keeps the patient offline sentence exact", () => {
     expect(COPY.patientOffline).toBe(
       "Se necesita internet para registrar o cambiar su día. Cuando tenga conexión, vuelva a abrir esta página.",
     );
+  });
+
+  it("keeps the returning-patient sentences exact", () => {
+    expect(COPY.visitPassed).toBe("Ese registro ya pasó. Cree un cupo nuevo para otro día.");
+    expect(COPY.identifyMiss).toBe("No pudimos identificar un registro. Pida ayuda en el hospital.");
+    expect(COPY.useCedulaStep).toBe("Ya tiene un registro. Vuelva al paso de la cédula.");
+    expect(COPY.alreadyHasCupo).toBe("Ya tiene un cupo para este día.");
   });
 
   it("stops the queue at the first rejected call", () => {
@@ -48,7 +69,6 @@ describe("registry rules", () => {
     expect(placesLeft(1)).toBe("Queda 1 lugar.");
     expect(placesLeft(4)).toBe("Quedan 4 lugares.");
     expect(snapshotMiss("11 de diciembre, 09:40")).toContain("11 de diciembre, 09:40");
-    expect(emailCopySent("ana@example.com")).toBe("También enviamos una copia a ana@example.com.");
     expect(ACTION_LABELS.register_patient).toBe("Registrar paciente");
   });
 });

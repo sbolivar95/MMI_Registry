@@ -11,6 +11,7 @@ import { StaffRegisterPage } from "./admin/StaffRegisterPage";
 import { ChangeDayPage } from "./patient/ChangeDayPage";
 import { ConfirmPage } from "./patient/ConfirmPage";
 import { LookupPage } from "./patient/LookupPage";
+import { RegistrationPage } from "./patient/RegistrationPage";
 import { RegisterPage } from "./patient/RegisterPage";
 import { StartPage } from "./patient/StartPage";
 
@@ -30,6 +31,7 @@ export function App() {
       <Route path="/registro" element={<RegisterPage />} />
       <Route path="/confirmacion" element={<ConfirmPage />} />
       <Route path="/consultar" element={<LookupPage />} />
+      <Route path="/mi-registro" element={<RegistrationPage />} />
       <Route path="/cambiar" element={<ChangeDayPage />} />
       <Route path="/admin/entrar" element={<LoginPage />} />
       <Route path="/admin" element={<AdminHome />} />

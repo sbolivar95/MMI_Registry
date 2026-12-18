@@ -3,6 +3,7 @@ const TIME_ZONE = "America/La_Paz";
 export function formatCivilDate(isoDate: string): string {
   const [year, month, day] = isoDate.split("-").map(Number);
   return new Intl.DateTimeFormat("es-BO", {
+    weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -13,6 +14,7 @@ export function formatCivilDate(isoDate: string): string {
 export function formatSnapshotTime(iso: string): string {
   const value = new Date(iso);
   const date = new Intl.DateTimeFormat("es-BO", {
+    weekday: "long",
     day: "numeric",
     month: "long",
     timeZone: TIME_ZONE,
@@ -38,4 +40,13 @@ export function fullName(person: {
 
 export function cedulaLabel(value: string, complement: string): string {
   return complement ? `${value}-${complement}` : value;
+}
+
+export function identityLabel(
+  value: string,
+  complement: string,
+  type: string = "cedula",
+): string {
+  if (type === "none" || !value.trim()) return "Sin cédula";
+  return cedulaLabel(value, complement);
 }

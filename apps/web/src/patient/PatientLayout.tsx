@@ -10,12 +10,14 @@ export function PatientLayout({
   title,
   next,
   brandSize = "patient",
+  wide = false,
   children,
 }: {
   step?: string;
   title: string;
   next?: string;
   brandSize?: "start" | "patient";
+  wide?: boolean;
   children: ReactNode;
 }) {
   const online = useOnline();
@@ -23,7 +25,7 @@ export function PatientLayout({
 
   return (
     <div className="patient-shell">
-      <main className="patient-main">
+      <main className={wide ? "patient-main wide" : "patient-main"}>
         <div className="patient-panel">
           <div className="patient-brand">
             <BrandMark size={brandSize} />

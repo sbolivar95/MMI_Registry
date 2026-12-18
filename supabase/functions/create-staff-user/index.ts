@@ -6,12 +6,12 @@ const PERMISSIONS = [
   "patients.register",
   "patients.search",
   "patients.print",
-  "patients.activity.read",
 ];
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
 Deno.serve(async (request) => {
@@ -63,7 +63,12 @@ Deno.serve(async (request) => {
     email_confirm: true,
   });
   if (createError || !created.user) {
-    return json({ code: "create_failed", message: "No se pudo crear el usuario." }, 400);
+    const exists = createError?.code === "email_exists"
+      || (createError?.message ?? "").toLowerCase().includes("already been registered");
+    return json({
+      code: exists ? "exists" : "create_failed",
+      message: exists ? "Ese correo ya está registrado." : "No se pudo crear el usuario.",
+    }, 400);
   }
 
   const { error: profileError } = await admin.from("staff_profiles").insert({
@@ -86,16 +91,6 @@ Deno.serve(async (request) => {
   if (permissionError) {
     return json({ code: "create_failed", message: "No se pudieron asignar los permisos." }, 400);
   }
-
-  await admin.from("audit_log").insert({
-    actor_type: "staff",
-    actor_user_id: userData.user.id,
-    action: "staff_user.created",
-    entity_type: "staff_profile",
-    entity_id: created.user.id,
-    after: { email, display_name: displayName },
-    source: "admin_app",
-  });
 
   return json({ id: created.user.id, email, display_name: displayName }, 200);
 });

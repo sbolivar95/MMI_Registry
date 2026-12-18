@@ -35,7 +35,7 @@ Dates shown to people are Bolivia civil dates (`America/La_Paz`).
 | [AGENTS.md](AGENTS.md) | Rules that later changes have to keep |
 | [docs/PRODUCT.md](docs/PRODUCT.md) | Workflows, roles, and open questions |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, auth, and how sync fits together |
-| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Tables, permission keys, and the audit log |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Tables and permission keys |
 | [docs/OFFLINE.md](docs/OFFLINE.md) | Snapshot, queued Supabase calls, and conflicts |
 | [docs/UI.md](docs/UI.md) | Patient site, admin app, and the printed sheet |
 

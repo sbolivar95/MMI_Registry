@@ -4,18 +4,21 @@ import { formatCivilDate } from "../lib/format";
 import { RpcError } from "../lib/rpc";
 import { deviceFields, submitMutation } from "../lib/sync";
 import { Notice } from "../ui/Notice";
-import { AdminShell, useDeskData } from "./AdminShell";
+import { AdminShell, RequireKey, useDeskData, useStaff } from "./AdminShell";
 
 export function DaysPage() {
   return (
     <AdminShell>
-      <Days />
+      <RequireKey permission={["days.manage", "capacity.manage"]}>
+        <Days />
+      </RequireKey>
     </AdminShell>
   );
 }
 
 function Days() {
   const version = useDeskData();
+  const { can } = useStaff();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof load>>>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,19 +61,21 @@ function Days() {
     <section className="stack">
       <h1>Días y cupos</h1>
       {error ? <Notice>{error}</Notice> : null}
-      <form className="desk-card row" onSubmit={onCreate}>
-        <label>
-          Fecha
-          <input name="service_date" type="date" required />
-        </label>
-        <label>
-          Cupos
-          <input name="capacity" type="number" min={1} defaultValue={20} required />
-        </label>
-        <button className="primary" type="submit">
-          Abrir día
-        </button>
-      </form>
+      {can("days.manage") ? (
+        <form className="desk-card row" onSubmit={onCreate}>
+          <label>
+            Fecha
+            <input name="service_date" type="date" required />
+          </label>
+          <label>
+            Cupos
+            <input name="capacity" type="number" min={1} defaultValue={20} required />
+          </label>
+          <button className="primary" type="submit">
+            Abrir día
+          </button>
+        </form>
+      ) : null}
       <table className="desk-table">
         <thead>
           <tr>
@@ -87,45 +92,51 @@ function Days() {
               <td data-label="Día">{formatCivilDate(day.service_date)}</td>
               <td data-label="Activos">{day.active}</td>
               <td data-label="Cupo">
-                <form
-                  className="row"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const capacity = Number(new FormData(event.currentTarget).get("capacity"));
-                    void run("set_capacity", { service_date: day.service_date, capacity });
-                  }}
-                >
-                  <input
-                    name="capacity"
-                    type="number"
-                    min={day.active}
-                    defaultValue={day.capacity}
-                    aria-label={`Cupo del ${day.service_date}`}
-                  />
-                  <button className="secondary" type="submit">
-                    Guardar cupo
-                  </button>
-                </form>
+                {can("capacity.manage") ? (
+                  <form
+                    className="row"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const capacity = Number(new FormData(event.currentTarget).get("capacity"));
+                      void run("set_capacity", { service_date: day.service_date, capacity });
+                    }}
+                  >
+                    <input
+                      name="capacity"
+                      type="number"
+                      min={day.active}
+                      defaultValue={day.capacity}
+                      aria-label={`Cupo del ${day.service_date}`}
+                    />
+                    <button className="secondary" type="submit">
+                      Guardar cupo
+                    </button>
+                  </form>
+                ) : (
+                  day.capacity
+                )}
               </td>
               <td data-label="Estado">{day.status === "open" ? "Abierto" : "Cerrado"}</td>
               <td data-label="Acción">
-                {day.status === "open" ? (
-                  <button
-                    className="secondary"
-                    type="button"
-                    onClick={() => void run("close_service_day", { service_date: day.service_date })}
-                  >
-                    Cerrar
-                  </button>
-                ) : (
-                  <button
-                    className="secondary"
-                    type="button"
-                    onClick={() => void run("open_service_day", { service_date: day.service_date, capacity: day.capacity })}
-                  >
-                    Abrir
-                  </button>
-                )}
+                {can("days.manage") ? (
+                  day.status === "open" ? (
+                    <button
+                      className="secondary"
+                      type="button"
+                      onClick={() => void run("close_service_day", { service_date: day.service_date })}
+                    >
+                      Cerrar
+                    </button>
+                  ) : (
+                    <button
+                      className="secondary"
+                      type="button"
+                      onClick={() => void run("open_service_day", { service_date: day.service_date, capacity: day.capacity })}
+                    >
+                      Abrir
+                    </button>
+                  )
+                ) : null}
               </td>
             </tr>
           ))}

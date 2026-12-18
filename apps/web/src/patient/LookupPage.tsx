@@ -1,63 +1,45 @@
 import { COPY } from "@mmi/shared";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { formatCivilDate } from "../lib/format";
+import { Link, useNavigate } from "react-router-dom";
 import { callRpc, RpcError } from "../lib/rpc";
 import { Field } from "../ui/Field";
 import { ErrorSummary } from "../ui/Notice";
 import { PatientLayout } from "./PatientLayout";
-
-type LookupResult = {
-  given_names: string;
-  first_surname: string;
-  second_surname: string | null;
-  service_date: string;
-  ticket_number: number;
-  version: number;
-  registration_id: string;
-};
+import type { RegistrationView } from "./registration";
 
 export function LookupPage() {
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<{ identifier_value?: string; secret_code?: string }>({});
-  const [result, setResult] = useState<LookupResult | null>(null);
-  const [code, setCode] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ identifier_value?: string }>({});
   const [cedula, setCedula] = useState("");
   const [complement, setComplement] = useState("");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors: { identifier_value?: string; secret_code?: string } = {};
-    if (!cedula.trim()) nextErrors.identifier_value = "Escriba su cédula de identidad.";
-    if (!code.trim()) nextErrors.secret_code = "Escriba el código de la foto.";
-    setFieldErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
+    if (!cedula.trim()) {
+      setFieldErrors({ identifier_value: "Escriba su cédula de identidad." });
       setError(null);
-      setResult(null);
       return;
     }
+    setFieldErrors({});
     setError(null);
     try {
-      const found = await callRpc<LookupResult>("lookup_registration", {
+      const found = await callRpc<RegistrationView>("find_registration", {
         identifier_value: cedula,
         identifier_complement: complement,
-        secret_code: code,
       });
-      setResult(found);
+      navigate("/mi-registro", { state: found });
     } catch (caught) {
-      setResult(null);
       setError(caught instanceof RpcError ? caught.message : COPY.lookupMiss);
     }
   }
 
+  const visitPassed = error === COPY.visitPassed;
+
   const summary = [...Object.values(fieldErrors).filter(Boolean), error].filter((message): message is string => Boolean(message));
 
   return (
-    <PatientLayout
-      step="Paso 1 de 2"
-      title="Consulte su registro"
-      next="Use su cédula y el código de la foto. Después puede cambiar el día."
-    >
+    <PatientLayout title="Consulte su registro" next="Después verá su registro.">
       <ErrorSummary messages={summary} />
       <form className="stack" onSubmit={onSubmit} noValidate>
         <Field label="Cédula de identidad" error={fieldErrors.identifier_value}>
@@ -70,32 +52,15 @@ export function LookupPage() {
         <Field label="Complemento (si tiene)">
           <input value={complement} onChange={(event) => setComplement(event.target.value)} />
         </Field>
-        <Field label="Código secreto" error={fieldErrors.secret_code}>
-          <input
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            autoComplete="off"
-            aria-invalid={fieldErrors.secret_code ? true : undefined}
-          />
-        </Field>
         <button className="primary" type="submit">
           Buscar mi registro
         </button>
-      </form>
-      {result ? (
-        <section className="desk-card stack">
-          <h2>Su día</h2>
-          <p>{formatCivilDate(result.service_date)}</p>
-          <p>Número: {result.ticket_number}</p>
-          <Link
-            className="secondary choice"
-            to="/cambiar"
-            state={{ ...result, secret_code: code, identifier_value: cedula, identifier_complement: complement }}
-          >
-            Cambiar el día
+        {visitPassed ? (
+          <Link className="secondary choice" to="/registro">
+            Crear un cupo nuevo
           </Link>
-        </section>
-      ) : null}
+        ) : null}
+      </form>
     </PatientLayout>
   );
 }

@@ -10,20 +10,20 @@ const shared = {
 };
 
 describe("print sheets", () => {
-  it("prints an arrival sheet with the ticket and without the code", () => {
-    render(<PrintSheet {...shared} variant="arrival" ticketNumber={14} secretCode="4K7MQ29P3" />);
+  it("prints an arrival sheet without a queue number or the code", () => {
+    render(<PrintSheet {...shared} variant="arrival" secretCode="482193" />);
     expect(screen.getByRole("heading", { name: "María López" })).toBeInTheDocument();
     expect(screen.getByText("Cédula: 1234567")).toBeInTheDocument();
-    expect(screen.getByText(/15 de diciembre de 2026/)).toBeInTheDocument();
-    expect(screen.getByText("Número: 14")).toBeInTheDocument();
-    expect(screen.queryByText(formatSecretCode("4K7MQ29P3"))).not.toBeInTheDocument();
+    expect(screen.getByText(/martes, 15 de diciembre de 2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/Número/)).not.toBeInTheDocument();
+    expect(screen.queryByText(formatSecretCode("482193"))).not.toBeInTheDocument();
     expect(screen.getByText(COPY.staffWillSearch)).toBeInTheDocument();
   });
 
   it("prints a registration sheet with the grouped code", () => {
-    render(<PrintSheet {...shared} variant="registration" ticketNumber={14} secretCode="4K7MQ29P3" />);
-    expect(screen.getByText("Número: 14")).toBeInTheDocument();
-    expect(screen.getByText("4K7-MQ2-9P3")).toBeInTheDocument();
+    render(<PrintSheet {...shared} variant="registration" secretCode="482193" />);
+    expect(screen.queryByText(/Número/)).not.toBeInTheDocument();
+    expect(screen.getByText("482-193")).toBeInTheDocument();
     expect(screen.getByText(COPY.takePhoto)).toBeInTheDocument();
   });
 
@@ -31,6 +31,6 @@ describe("print sheets", () => {
     render(<PrintSheet {...shared} variant="provisional" />);
     expect(screen.getByText(COPY.provisionalLine)).toBeInTheDocument();
     expect(screen.queryByText(/Número:/)).not.toBeInTheDocument();
-    expect(screen.queryByText("4K7-MQ2-9P3")).not.toBeInTheDocument();
+    expect(screen.queryByText("482-193")).not.toBeInTheDocument();
   });
 });

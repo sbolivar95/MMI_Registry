@@ -1,4 +1,9 @@
 project_id = "qywpqogwdxjoqyhfyiws"
 
 [functions.create-staff-user]
-verify_jwt = true
+# Browser preflight OPTIONS requests do not send a JWT. The function checks the caller itself.
+verify_jwt = false
+
+[functions.manage-staff-user]
+# Browser preflight OPTIONS requests do not send a JWT. The function checks the caller itself.
+verify_jwt = false

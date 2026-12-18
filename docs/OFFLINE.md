@@ -6,31 +6,30 @@ An admin device that has been online once can search, register, edit days and ca
 
 ## What is downloaded
 
-Refresh the snapshot after each successful online session start, after a direct online write, and after a replay finishes.
+Refresh the snapshot after each successful online session start, after a direct online write, after a replay finishes, and when staff press Actualizar.
 
 The snapshot contains:
 
 - The signed-in staff user and their permission keys
 - Every `service_days` row whose `service_date` is today or later in `America/La_Paz`
-- Every registration on those days, including cancelled rows so ticket numbers already retired stay visible
-- The `patients` rows those registrations point at: names, identifier fields, email, registration status, day, ticket number, `version`
+- Every registration on those days, including cancelled rows so ticket numbers already retired stay visible. Completed visits on those days are included the same way.
+- The `patients` rows those registrations point at: names, identifier type, identifier fields, the pre-registration chart (birth date, contact, disability, glasses, allergies, main problem, and history through “Have you had”), registration status, day, ticket number, `version`. A `none` identifier value is stored so the row can round-trip; screens show `Sin cédula` instead of that value. `email` may be present on an older row and is null for a new registration. Screens do not show it.
 - `snapshot_downloaded_at` from the server clock, plus the `device_id`
 
 The snapshot does not contain:
 
 - Password hashes, refresh-token hashes, or secret-code hashes
 - Clear secret codes, except the single create or reissue response described below
-- `audit_log`
+- `audit_log` (the table is empty; do not download it)
+- Exam measurements, the glasses prescription, and the surgical report
 - `patient_documents` or file bytes
 - Other staff users' credentials
 
-The server creates the secret code and returns the clear value once, in the create or reissue response. The admin device may hold that response until the confirmed sheet is printed or the staff member leaves the screen, whichever comes first. Then the device drops the clear code. There is no later print fetch that can reveal it. If the sheet was not printed in time, staff reissue a new code. Do not put secret codes in the general patient download.
-
-`patients.activity.read` works online only. Offline, the patient screen can list actions that are still in this device's queue. It must say that the full history needs internet.
+The server creates the secret code and returns the clear value once, in the create or reissue response. For a registration staff just created, the device may hold that response on the page where it appeared until the confirmed sheet is printed or the staff member opens another admin page, whichever comes first. A reissued code is shown on that same page so staff can send it to the patient. It is not printed. Opening another admin page drops the clear code. There is no later fetch that can reveal a code. If it was not sent in time, staff reissue a new code. Do not put secret codes in the general patient download.
 
 ## Freshness
 
-The admin shell shows the snapshot time in Spanish, in `America/La_Paz`, for example `Datos al 11 de diciembre, 09:40`. If the queue is non-empty, show how many calls are waiting.
+The admin shell shows the snapshot time in Spanish, in `America/La_Paz`, for example `Datos al viernes, 11 de diciembre, 09:40`. Actualizar sits with that time. It downloads a new snapshot and replaces the local copy, keeping rows that exist only on this device. With no connection the screen says `Se necesita internet para actualizar la copia.` and leaves the current copy in place. If the queue is non-empty, show how many calls are waiting.
 
 A patient who registers on the website after this download is not on the device. Offline search that finds nothing uses this message, with the snapshot time filled in:
 
@@ -86,7 +85,7 @@ The server returns a specific error. The admin UI shows that reason in Spanish.
 | The day is full when the call arrives | Needs attention. The local registration is not confirmed |
 | The day is closed or does not exist | Needs attention |
 | Capacity would fall below the active count already on the server | Needs attention. The local capacity number is not confirmed |
-| The patient already has an active registration (website or another device) | Needs attention. Do not create a second one |
+| The patient already has a cupo for today or a later day (website or another device) | Needs attention. Do not create a second one |
 | Day move sent a `version` that is not the server's current `version` | Needs attention. Show the server day from the error body |
 | Idempotency key reused with different arguments | Needs attention |
 
@@ -94,11 +93,11 @@ A replay that matches an existing idempotency key and the same arguments is succ
 
 ## Provisional print
 
-If the server has not accepted the registration yet, the sheet still prints, without a secret code and without an official ticket number, with this line:
+If the server has not accepted the registration yet, the sheet still prints, without a secret code, with this line:
 
-`Número provisional. Vuelva a imprimir cuando haya internet para obtener el número oficial y el código.`
+`Registro provisional. Vuelva a imprimir cuando haya internet para obtener el código.`
 
-When the replay response arrives, it includes the official number and the clear code once. Staff print the confirmed sheet from that response before leaving the screen. A later snapshot has the official number and does not have the clear code.
+When the replay response arrives, it includes the clear code once. Staff print the confirmed sheet from that response before leaving the screen. A later snapshot does not have the clear code. The sheet never shows a queue number. Attention at the hospital is first come, first served.
 
 ## Patient site
 

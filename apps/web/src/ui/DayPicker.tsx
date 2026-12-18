@@ -20,7 +20,7 @@ export function DayPicker({
 }) {
   const options = days.filter((day) => day.service_date !== exclude && day.remaining > 0);
   return (
-    <fieldset className="stack">
+    <fieldset className="day-grid">
       <legend>Elija el día</legend>
       {options.length === 0 ? <p>No hay días con lugares en este momento.</p> : null}
       {options.map((day) => (

@@ -9,7 +9,6 @@ export function PrintSheet({
   patientName,
   cedula,
   serviceDate,
-  ticketNumber,
   secretCode,
   variant,
   extra,
@@ -18,7 +17,6 @@ export function PrintSheet({
   patientName: string;
   cedula: string;
   serviceDate: string;
-  ticketNumber?: number | null;
   secretCode?: string | null;
   variant: PrintSheetVariant;
   extra?: ReactNode;
@@ -33,7 +31,7 @@ export function PrintSheet({
       {patientName ? <h1>{patientName}</h1> : null}
       {cedula ? <p>Cédula: {cedula}</p> : null}
       {serviceDate ? <p>Día: {day}</p> : null}
-      {variant === "provisional" ? <p>{COPY.provisionalLine}</p> : <p>Número: {ticketNumber}</p>}
+      {variant === "provisional" ? <p>{COPY.provisionalLine}</p> : null}
       {variant === "registration" && grouped ? <p className="secret">{grouped}</p> : null}
       {variant === "registration" ? <p>{COPY.takePhoto}</p> : null}
       <p>{COPY.staffWillSearch}</p>

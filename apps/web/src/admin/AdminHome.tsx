@@ -2,17 +2,19 @@ import { snapshotMiss } from "@mmi/shared";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { db, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
-import { cedulaLabel, formatCivilDate, formatSnapshotTime, fullName } from "../lib/format";
+import { formatCivilDate, formatSnapshotTime, fullName, identityLabel } from "../lib/format";
 import { refreshSnapshot } from "../lib/sync";
 import { Notice } from "../ui/Notice";
-import { AdminShell, useDeskData } from "./AdminShell";
+import { AdminShell, RequireKey, useDeskData } from "./AdminShell";
 
 type Hit = { patient: PatientRecord; registration: RegistrationRecord; day: ServiceDay | undefined };
 
 export function AdminHome() {
   return (
     <AdminShell>
-      <Search />
+      <RequireKey permission="patients.search">
+        <Search />
+      </RequireKey>
     </AdminShell>
   );
 }
@@ -85,14 +87,12 @@ function Search() {
             <Link className="result-link" to={`/admin/paciente/${hit.patient.id}`}>
               <span className="result-name">{fullName(hit.patient)}</span>
               <span>
-                {cedulaLabel(hit.patient.identifier_value, hit.patient.identifier_complement)}
+                {identityLabel(hit.patient.identifier_value, hit.patient.identifier_complement, hit.patient.identifier_type)}
                 {hit.day ? ` · ${formatCivilDate(hit.day.service_date)}` : ""}
               </span>
-              {hit.registration.ticket_number ? (
-                <span className="chip">N.º {hit.registration.ticket_number}</span>
-              ) : (
+              {hit.registration.ticket_number == null ? (
                 <span className="chip chip-warn">provisional</span>
-              )}
+              ) : null}
             </Link>
           </li>
         ))}
@@ -108,9 +108,14 @@ function matchHits(
   needle: string,
 ): Hit[] {
   return patients.flatMap((patient) => {
-    const cedula = `${patient.identifier_value}${patient.identifier_complement}`.toLowerCase();
     const name = fullName(patient).toLowerCase().replace(/\s+/g, "");
-    if (!cedula.includes(needle) && !name.includes(needle)) return [];
+    const cedula =
+      patient.identifier_type === "none"
+        ? ""
+        : `${patient.identifier_value}${patient.identifier_complement}`.toLowerCase();
+    const nameMatch = name.includes(needle);
+    const cedulaMatch = Boolean(cedula) && cedula.includes(needle);
+    if (!nameMatch && !cedulaMatch) return [];
     return registrations
       .filter((registration) => registration.patient_id === patient.id && registration.status === "active")
       .map((registration) => ({

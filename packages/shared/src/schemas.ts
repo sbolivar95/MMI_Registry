@@ -1,10 +1,15 @@
 import { z } from "zod";
+import { chartFieldSchemas, refineChart } from "./intake";
 
-const identity = {
+const names = {
   given_names: z.string().trim().min(1),
   first_surname: z.string().trim().min(1),
   second_surname: z.string().trim().optional().default(""),
-  identifier_value: z.string().trim().min(1),
+};
+
+const identityMaybeCedula = {
+  ...names,
+  identifier_value: z.string().trim().optional().default(""),
   identifier_complement: z.string().trim().optional().default(""),
   email: z.string().trim().optional().default(""),
 };
@@ -17,10 +22,19 @@ const deviceFields = {
 
 export const listOpenDaysArgs = z.object({}).strict();
 
-export const registerSelfArgs = z.object({
-  ...identity,
-  service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  idempotency_key: z.string().uuid(),
+export const registerSelfArgs = z
+  .object({
+    ...identityMaybeCedula,
+    ...chartFieldSchemas,
+    service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    idempotency_key: z.string().uuid(),
+  })
+  .strict()
+  .superRefine(refineChart);
+
+export const findRegistrationArgs = z.object({
+  identifier_value: z.string().trim().min(1),
+  identifier_complement: z.string().trim().optional().default(""),
 });
 
 export const lookupRegistrationArgs = z.object({
@@ -38,11 +52,46 @@ export const changeRegistrationDayArgs = z.object({
   idempotency_key: z.string().uuid(),
 });
 
-export const registerPatientArgs = z.object({
-  ...identity,
-  service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  ...deviceFields,
+export const registerPatientArgs = z
+  .object({
+    ...identityMaybeCedula,
+    ...chartFieldSchemas,
+    service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    ...deviceFields,
+  })
+  .strict()
+  .superRefine(refineChart);
+
+export const identifyPatientArgs = z.object({
+  identifier_value: z.string().trim().min(1),
+  identifier_complement: z.string().trim().optional().default(""),
 });
+
+export const identifyPatientByNameArgs = z.object({
+  given_names: z.string().trim().min(1),
+  first_surname: z.string().trim().min(1),
+  second_surname: z.string().trim().optional().default(""),
+  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const bookReturnVisitArgs = z
+  .object({
+    identifier_value: z.string().trim().optional().default(""),
+    identifier_complement: z.string().trim().optional().default(""),
+    given_names: z.string().trim().optional().default(""),
+    first_surname: z.string().trim().optional().default(""),
+    second_surname: z.string().trim().optional().default(""),
+    birth_date: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.null()]).optional().default(null),
+    service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    idempotency_key: z.string().uuid(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.identifier_value.trim()) return;
+    if (!value.given_names.trim() || !value.first_surname.trim() || !value.birth_date) {
+      ctx.addIssue({ code: "custom", message: "Escriba el nombre completo y la fecha de nacimiento." });
+    }
+  });
 
 export const cancelRegistrationArgs = z.object({
   registration_id: z.string().uuid(),
@@ -80,6 +129,10 @@ export const recordPatientViewArgs = z.object({
 export const rpcSchemas = {
   list_open_days: listOpenDaysArgs,
   register_self: registerSelfArgs,
+  identify_patient: identifyPatientArgs,
+  identify_patient_by_name: identifyPatientByNameArgs,
+  book_return_visit: bookReturnVisitArgs,
+  find_registration: findRegistrationArgs,
   lookup_registration: lookupRegistrationArgs,
   change_registration_day: changeRegistrationDayArgs,
   register_patient: registerPatientArgs,

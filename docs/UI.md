@@ -8,19 +8,19 @@ The visual identity matches [Medical Ministry International](https://www.mmi.org
 
 ## Visual identity
 
-| Token | Value | Use |
-| --- | --- | --- |
-| Navy | `#003B64` | Headings, primary buttons, focus ring, admin bar |
-| Navy deep | `#002C54` | Pressed primary, admin bar edge |
-| Aqua | `#61C4D7` | Logo accent, selected day, active nav underline, subtle bands |
-| Aqua soft | `#E7F6F9` | Patient page wash, selected surfaces |
-| Ink | `#1A1A1A` | Body text |
-| Muted | `#4A5C68` | Supporting text, snapshot time |
-| Paper | `#F4FAFC` | Patient page background |
-| Desk | `#F3F6F8` | Admin page background |
-| White | `#FFFFFF` | Cards, fields, secondary buttons |
-| Line | `#C5D5DE` | Borders |
-| Danger | `#9A3412` on `#FFF7ED` | Errors and needs-attention |
+| Token     | Value                  | Use                                                     |
+| --------- | ---------------------- | ------------------------------------------------------- |
+| Navy      | `#003B64`              | Headings, primary buttons, focus ring, admin sidebar    |
+| Navy deep | `#002C54`              | Pressed primary, sidebar edge                           |
+| Aqua      | `#61C4D7`              | Logo accent, selected day, active nav bar, subtle bands |
+| Aqua soft | `#E7F6F9`              | Patient page wash, selected surfaces                    |
+| Ink       | `#1A1A1A`              | Body text                                               |
+| Muted     | `#4A5C68`              | Supporting text, snapshot time                          |
+| Paper     | `#F4FAFC`              | Patient page background                                 |
+| Desk      | `#F3F6F8`              | Admin page background                                   |
+| White     | `#FFFFFF`              | Cards, fields, secondary buttons                        |
+| Line      | `#C5D5DE`              | Borders                                                 |
+| Danger    | `#9A3412` on `#FFF7ED` | Errors and needs-attention                              |
 
 Body text stays dark on a light surface. Navy on white and white on navy both meet at least 7:1. Aqua is decoration; do not use it as the only way to mark an error, a selected day, or a provisional sheet. Do not put body text in aqua on white.
 
@@ -39,7 +39,7 @@ The logo file is `apps/web/public/mmi-logo.png`, copied from the MMI site so sta
 - Patient primary actions are at least `3.5rem` tall and full width on narrow screens. One primary button per screen.
 - Admin hit targets are at least `2.75rem` on a touch screen.
 - Show a `3px` navy focus ring. Every control has a visible label. Placeholders do not replace labels.
-- Do not use icon-only buttons, carousels, or a modal for the main path.
+- Do not use icon-only buttons, carousels, or a modal for the main path. Staff administration may open a dialog for one action. Each action button keeps an icon and a visible text label.
 
 ### Future screens
 
@@ -54,12 +54,12 @@ Before adding a screen, read this file and reuse `apps/web/src/ui`. Then check:
 
 ## Patient site
 
-The patient site is online only. A phone and a laptop both use one column, centered, with a short line length. The welcome is logo-led: the MMI mark, generous white space, a thin aqua detail, and two stacked choices. No photography and no illustration.
+The patient site is online only. The welcome is one column, centered, with a short line length: the MMI mark, generous white space, a thin aqua detail, and two stacked choices. No photography and no illustration. The registration form is wider. From tablet width up, its fields sit in two columns. On a phone they stack. Basic information comes first. Medical questions are a separate block at the bottom.
 
 ### Reading and controls
 
 - Body text is at least `1.25rem`. Line height is at least `1.5`.
-- The secret code on the confirmation screen is at least `2.5rem`, letter-spaced, grouped, and selectable.
+- The secret code on the confirmation screen is six digits in two groups of three, at least `2.5rem`, letter-spaced, and selectable.
 - Text and icon-free controls meet contrast of at least 4.5:1 against the background. Prefer 7:1 for body text.
 - The main action is a button at least `3.5rem` tall, full width on narrow screens, with a text label. One primary button per screen.
 - Input text is at least `1.25rem` so the fields are readable and mobile browsers do not zoom the page out from under the person.
@@ -79,10 +79,15 @@ Open days with remaining places say how many are left in words, for example `Que
 ### Screens
 
 1. **Start.** Logo, title, and two choices: solid `Crear un registro` and outlined `Ya me registré`.
-2. **Identity and day.** The fields are the identity columns in [DATA_MODEL.md](DATA_MODEL.md) until the hospital supplies the rest of the form. Include the cédula complement when the person has one. The person picks one open day. Email is optional and labeled as the way to receive a copy of the code.
-3. **Confirmation.** Show the day, the official ticket number, and the secret code once, grouped with `formatSecretCode`. Include the sentence `Tome una foto de este código.` The page can be printed while it is open. If an email was entered, say that a copy was sent there as well. Say that at the hospital the staff will search for them, and that they will need the cédula and this code to look the registration up or to change the day. Leaving the page drops the clear code.
-4. **Lookup.** Cédula, optional complement, and secret code. Cédula and code are required. The error for an unknown pair is the same either way: `No encontramos un registro con esos datos.`
-5. **Change the day.** Show the current day. Let them pick another open day that has places. State that the previous day will be released.
+2. **Cédula.** Paso 1 de 3. Cédula and optional complement, plus `No tengo cédula`. Button: `Continuar`.
+3. **No cédula.** If they have no cédula, ask `¿Ha usado los servicios de MMI antes?`. `No` opens the full form without a cédula. `Sí` asks for complete name and birth date. Button: `Continuar`. Zero matches and several matches both say `No pudimos identificar un registro. Pida ayuda en el hospital.` The page never lists other people, phones, addresses, or medical answers.
+4. **Registration.** Paso 2 de 3 when the cédula is new, or when they have no cédula and have never used MMI. Two blocks. `Datos personales` is name, birth date (the screen shows the age; the person does not type it), gender (`Masculino` or `Femenino`), address, cédula and complement (filled and locked when the number was already given; omitted when they have none), occupation, phones, and one open day. The form does not ask for an email. `Datos médicos` is at the bottom: disability, glasses, allergies, main problem (at least one), and “¿Ha tenido?” (none is allowed; `Otro` needs a written answer). Button: `Elegir este día`. Do not ask for acuity, pressure, the glasses prescription, or the surgical report.
+5. **Return cupo.** Paso 2 de 3 when the person is already stored and the last visit is in the past or cancelled. Show the name. With a cédula, also show the saved answers read-only. With no cédula, show only the name. Let them pick one open day. Button: `Elegir este día`. Do not edit the chart.
+6. **Already booked.** When the person already has a day today or later, say they already have a cupo, show that day, and with a cédula show the saved answers. Link to the registration page when they have a cédula. Do not take a second place and do not issue a new code.
+7. **Confirmation.** Paso 3 de 3. The large MMI logo leads the page. If the given names came from the form, the title includes them. Show the day, with its weekday, as the welcome line, and the secret code once, grouped with `formatSecretCode`. Do not show a ticket number. Include the sentence `Tome una foto de este código.` `Guardar código` saves an image that starts at `Lo esperamos el` and includes the day, the code, and the sentences under it. The logo, the title, and the button are not in that image. On a phone the share sheet is how the image is kept; a screenshot of the screen is the other copy. Say that at the hospital the staff will search for them, and that they will need the cédula and this code to look the registration up or to change the day. Leaving the page drops the clear code. Do not repeat the chart on this page.
+8. **Lookup.** Cédula and optional complement. The secret code is not on this page. The error when nothing matches is `No encontramos un registro con esos datos.` If the visit’s day has passed, say `Ese registro ya pasó. Cree un cupo nuevo para otro día.` and offer a link to create. A match opens the registration page.
+9. **Registration.** Name, cédula or `Sin cédula`, day, and the same pre-registration summary as the staff file: basic answers first, then only the medical answers that are present. Actions: `Imprimir`, `Cambiar el día`, and `Consultar otro registro`. The code field says it is six numbers and opens a numeric keypad. Printing and changing the day require that code; a wrong code says `Revise el código de la foto.` The back action returns to lookup and does not ask for the code. Do not show a ticket number or a staff control. The sheet stays out of the printed page until the code is accepted.
+10. **Change the day.** Reached only after the code is accepted. Show the current day. Let them pick another open day that has places. State that the previous day will be released. It does not edit the chart. A day that already passed cannot be moved.
 
 If the browser is offline, use the full-page message in [OFFLINE.md](OFFLINE.md). Do not leave a half-saved form.
 
@@ -90,17 +95,18 @@ If the browser is offline, use the full-page message in [OFFLINE.md](OFFLINE.md)
 
 The admin UI is the same desk tool in the laptop browser and in the Android APK: fast, quiet, and modern enough to scan, not a marketing page. No summary dashboard in v1. The APK opens on the admin login. It does not present the patient registration flow.
 
-The shell is navy with the MMI logo, the snapshot time, and a queue count when calls are waiting. The current section is marked in the nav with navy text and an aqua underline. Search stays the first thing on the home screen.
+The shell is a navy sidebar: the section links, the signed-in name with Salir, and the snapshot time with Actualizar. The sidebar stays the height of the screen. The page beside it scrolls. Each link shows an icon and a short label. Contraer menú shrinks the sidebar to those icons; Ampliar menú restores the labels. The current section uses navy text on a light surface and an aqua bar. On a narrow screen those links stay closed until the person opens Menú; the snapshot time and Actualizar stay visible beside that control. The bottom of the sidebar shows the staff name and Salir. Search stays the first thing on the home screen. Staff registration asks the same pre-registration questions as the patient site, including `No tiene cédula`. The patient file shows those answers and prints them on the sheet. A person without a cédula is labeled `Sin cédula`. The generated identifier is not shown.
 
 - Base type may be `0.875rem` to `1rem`. Density is welcome. Hit targets on a touch screen are still at least `2.75rem`.
 - The first control on the search screen is the search box, focused when the screen opens, with a visible label.
-- The shell always shows the snapshot time from [OFFLINE.md](OFFLINE.md) and, when the queue is not empty, how many calls are waiting.
+- The shell always shows the snapshot time from [OFFLINE.md](OFFLINE.md), Actualizar beside it, and, when the queue is not empty, how many calls are waiting. Salir asks before discarding unsent calls, then clears the session and the local copy.
 - A `needs_attention` item is a blocking banner with the server's reason and two actions: correct it, or discard the local call.
 - Search matches cédula or name against the snapshot when offline, and against `download_snapshot` when online. Use the offline miss message from [OFFLINE.md](OFFLINE.md) when the snapshot has no match. Do not say the person is unregistered. A provisional registration is labeled `provisional`, never with a client-made ticket number.
-- Creating a staff user, and granting or revoking a permission, require internet. Those screens do not queue a call.
+- Creating a staff user, changing a password, disabling, deleting, and granting or revoking a permission require internet. Those screens do not queue a call.
 - Day and capacity edits show the current active count next to the capacity so a lower number that would fail is visible before submit. On a narrow Android screen the day table stacks; it does not clip actions off the edge.
-- Permission management is a screen only the super admin sees. It lists staff and the six keys. It does not offer a control to grant or remove `is_super_admin`.
-- Activity history is an online screen. Offline, say that the full history needs internet, and list only this device's unsynced actions for that patient.
+- The shell hides a section the signed-in person cannot use. Opening that URL shows `No tiene permiso para esta acción.`
+- Permission management is a screen only the super admin sees. It lists staff. Each ordinary staff card has labeled icon actions for permissions, password, disable or enable, and delete. Each action opens a dialog. Permissions in that dialog are checkboxes for the five keys. The screen does not offer a control to grant or remove `is_super_admin`. The seeded super admin card can change that account's password. It does not offer disable, delete, or permission edits. A disabled person stays on the list and is labeled `Deshabilitado`. The patient file does not show Actividad.
+- A new secret code on the patient file is a card for staff: the grouped code, `Compártalo con el paciente. Si sale de esta pantalla, el código no vuelve a mostrarse.`, and `Enviar por WhatsApp`. It is not printed and it does not use `Tome una foto de este código.` That sentence stays on the patient confirmation page. `Cerrar` clears the code from this screen.
 
 ### Print
 
@@ -109,17 +115,18 @@ Printing uses the browser print dialog and a print stylesheet. One page, no navi
 Every sheet includes:
 
 - Patient given names and surnames
-- Cédula, including the complement when it is not empty
-- Service day, written as a Bolivia calendar date
+- Cédula, including the complement when it is not empty, or `Sin cédula`
+- Service day, written as a Bolivia calendar date with the weekday, for example `martes, 15 de diciembre de 2026`
+- The pre-registration answers in two blocks: basic information first, then only the medical answers that are present
 - One line that staff at the hospital will look the patient up by name or cédula
 
-An arrival sheet adds the official ticket number and does not add the secret code.
+An arrival sheet does not add a queue number or the secret code.
 
-A registration sheet, printed from the create or reissue response while that screen is open, adds the official ticket number and the secret code.
+A registration sheet, printed from the create response while that screen is open, adds the secret code and does not add a queue number. A reissued code is not on that sheet.
 
-A provisional sheet adds the provisional line from [OFFLINE.md](OFFLINE.md) and omits the code and the official number.
+A provisional sheet adds the provisional line from [OFFLINE.md](OFFLINE.md) and omits the code.
 
-Further sentences, such as what to bring, wait for hospital copy. Do not invent clinical instructions.
+Further sentences, such as what to bring, wait for hospital copy. Do not invent exam findings or clinical instructions. The doctor half of the chart stays off this sheet.
 
 ## Shared rules
 

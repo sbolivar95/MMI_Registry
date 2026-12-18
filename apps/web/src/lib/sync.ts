@@ -1,4 +1,4 @@
-import { nextReplayStep, rpcSchemas, type QueuedRpcName } from "@mmi/shared";
+import { nextReplayStep, rpcSchemas, storedIntake, type QueuedRpcName, type StoredIntake } from "@mmi/shared";
 import { db, ensureDevice, nextProvisionalRef, type PrintOnce, type StaffProfile } from "./db";
 import { fullName } from "./format";
 import { callRpc, RpcError } from "./rpc";
@@ -17,7 +17,7 @@ export type SnapshotPayload = {
     id: string;
     patient_id: string;
     service_day_id: string;
-    status: "active" | "cancelled";
+    status: "active" | "cancelled" | "completed";
     ticket_number: number | null;
     version: number;
     source: string;
@@ -27,9 +27,11 @@ export type SnapshotPayload = {
     given_names: string;
     first_surname: string;
     second_surname: string | null;
+    identifier_type?: "cedula" | "none";
     identifier_value: string;
     identifier_complement: string;
     email: string | null;
+    chart: StoredIntake | null;
   }[];
 };
 
@@ -67,7 +69,12 @@ export async function replaceSnapshot(payload: SnapshotPayload) {
       ...localDays,
     ]);
     await db.patients.bulkPut([
-      ...payload.patients.map((patient) => ({ ...patient, local: false, localKey: null })),
+      ...payload.patients.map((patient) => ({
+        ...patient,
+        chart: patient.chart ?? null,
+        local: false,
+        localKey: null,
+      })),
       ...localPatients,
     ]);
     await db.registrations.bulkPut([
@@ -109,7 +116,29 @@ async function rememberPrint(idempotencyKey: string, result: RegisterResult, arg
       second_surname: String(args.second_surname ?? ""),
     }),
     serviceDate: String(result.service_date ?? args.service_date ?? ""),
-    cedula: String(args.identifier_complement ? `${args.identifier_value}-${args.identifier_complement}` : args.identifier_value ?? ""),
+    cedula: String(args.identifier_value ?? "").trim()
+      ? String(args.identifier_complement ? `${args.identifier_value}-${args.identifier_complement}` : args.identifier_value)
+      : "Sin cédula",
+    path: window.location.pathname,
+  };
+  await db.printOnce.put(row);
+  pokeDesk();
+}
+
+async function rememberSharedCode(idempotencyKey: string, result: RegisterResult, args: Record<string, unknown>) {
+  if (!result.secret_code) return;
+  const patientId = String(args.patient_id ?? "");
+  const patient = patientId ? await db.patients.get(patientId) : undefined;
+  const row: PrintOnce = {
+    idempotencyKey,
+    secretCode: result.secret_code,
+    ticketNumber: null,
+    patientName: patient ? fullName(patient) : "",
+    serviceDate: "",
+    cedula: "",
+    purpose: "share",
+    phone: patient?.chart?.phone_primary ?? null,
+    path: window.location.pathname,
   };
   await db.printOnce.put(row);
   pokeDesk();
@@ -143,9 +172,26 @@ async function applyOptimistic(name: QueuedRpcName, args: Record<string, unknown
       given_names: String(args.given_names),
       first_surname: String(args.first_surname),
       second_surname: String(args.second_surname ?? "") || null,
+      identifier_type: String(args.identifier_value ?? "").trim() ? "cedula" : "none",
       identifier_value: String(args.identifier_value).replace(/\s+/g, ""),
       identifier_complement: String(args.identifier_complement ?? "").toUpperCase(),
       email: String(args.email ?? "") || null,
+      chart: storedIntake({
+        birth_date: String(args.birth_date ?? ""),
+        has_disability: args.has_disability === true,
+        disability_detail: String(args.disability_detail ?? ""),
+        address: String(args.address ?? ""),
+        occupation: String(args.occupation ?? ""),
+        has_glasses: args.has_glasses === true,
+        gender: args.gender === "F" ? "F" : "M",
+        phone_primary: String(args.phone_primary ?? ""),
+        phone_secondary: String(args.phone_secondary ?? ""),
+        has_allergies: args.has_allergies === true,
+        allergy_detail: String(args.allergy_detail ?? ""),
+        main_problems: Array.isArray(args.main_problems) ? args.main_problems.map(String) : [],
+        history: Array.isArray(args.history) ? args.history.map(String) : [],
+        history_other: String(args.history_other ?? ""),
+      }),
       local: true,
       localKey: idempotencyKey,
     });
@@ -195,7 +241,13 @@ export async function submitMutation(name: QueuedRpcName, args: Record<string, u
   }
   try {
     const result = await callRpc<RegisterResult | Record<string, unknown>>(name, parsed);
-    if (result && typeof result === "object" && "secret_code" in result && result.secret_code) {
+    if (
+      name !== "reissue_secret_code" &&
+      result &&
+      typeof result === "object" &&
+      "secret_code" in result &&
+      result.secret_code
+    ) {
       await rememberPrint(String(parsed.idempotency_key), result as RegisterResult, parsed);
     }
     await refreshSnapshot();
@@ -235,7 +287,11 @@ export async function replayQueue() {
     try {
       const result = await callRpc<RegisterResult | Record<string, unknown>>(item.rpcName, item.args);
       if (result && typeof result === "object" && "secret_code" in result && result.secret_code) {
-        await rememberPrint(item.idempotencyKey, result as RegisterResult, item.args);
+        if (item.rpcName === "reissue_secret_code") {
+          await rememberSharedCode(item.idempotencyKey, result as RegisterResult, item.args);
+        } else {
+          await rememberPrint(item.idempotencyKey, result as RegisterResult, item.args);
+        }
       }
       await dropLocal(item.idempotencyKey);
       await db.outbox.put({ ...item, status: "synced", lastError: null });

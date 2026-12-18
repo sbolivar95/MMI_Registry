@@ -30,7 +30,7 @@ export function ChangeDayPage() {
   if (!state) {
     return (
       <PatientLayout title="Primero consulte su registro">
-        <p>Vuelva a buscar con su cédula y su código.</p>
+        <p>Busque con su cédula para ver el registro.</p>
         <Link className="secondary choice" to="/consultar">
           Consultar registro
         </Link>
@@ -57,7 +57,7 @@ export function ChangeDayPage() {
         version: state.version,
         idempotency_key: crypto.randomUUID(),
       });
-      setSaved(`${formatCivilDate(result.service_date)}. Número ${result.ticket_number}.`);
+      setSaved(formatCivilDate(result.service_date));
     } catch (caught) {
       setError(caught instanceof RpcError ? caught.message : "No se pudo cambiar el día.");
     }
@@ -67,7 +67,6 @@ export function ChangeDayPage() {
 
   return (
     <PatientLayout
-      step="Paso 2 de 2"
       title="Cambie su día"
       next="El día anterior queda libre cuando guarda el cambio."
     >

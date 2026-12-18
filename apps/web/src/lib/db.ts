@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { OutboxStatus, PermissionKey, QueuedRpcName } from "@mmi/shared";
+import type { OutboxStatus, PermissionKey, QueuedRpcName, StoredIntake } from "@mmi/shared";
 
 export type StaffProfile = {
   id: string;
@@ -23,9 +23,11 @@ export type PatientRecord = {
   given_names: string;
   first_surname: string;
   second_surname: string | null;
+  identifier_type?: "cedula" | "none";
   identifier_value: string;
   identifier_complement: string;
   email: string | null;
+  chart: StoredIntake | null;
   local: boolean;
   localKey: string | null;
 };
@@ -34,7 +36,7 @@ export type RegistrationRecord = {
   id: string;
   patient_id: string;
   service_day_id: string;
-  status: "active" | "cancelled";
+  status: "active" | "cancelled" | "completed";
   ticket_number: number | null;
   version: number;
   source: string;
@@ -70,6 +72,9 @@ export type PrintOnce = {
   patientName: string;
   serviceDate: string;
   cedula: string;
+  purpose?: "print" | "share";
+  phone?: string | null;
+  path?: string;
 };
 
 class RegistryDb extends Dexie {
