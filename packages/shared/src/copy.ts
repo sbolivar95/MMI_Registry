@@ -8,8 +8,26 @@ export const COPY = {
   alreadyHasCupo: 'Ya tiene un cupo para este día.',
   noCedula: 'No tengo cédula',
   staffNoCedula: 'No tiene cédula',
+  staffRegisterHint: 'Busque por cédula o por nombre.',
+  staffPatientMiss: 'No se encontró un paciente con esos datos.',
+  staffPatientList: 'Pacientes registrados',
+  staffCameBefore: '¿El paciente ya vino antes?',
+  staffCameBeforeYes: 'Sí, ya vino antes',
+  staffCameBeforeNo: 'No, es la primera vez',
   usedMmiBefore: '¿Ha usado los servicios de MMI antes?',
   returnChartHint: 'Estos datos ya están guardados. Solo elija el día.',
+  nextVisit: 'Siguiente cita',
+  bookFollowUp: 'Agendar siguiente cita',
+  followUpHint: 'El cupo actual se mantiene. Elija el día de la siguiente visita.',
+  followUpSaved: 'La siguiente cita quedó guardada.',
+  markAttended: 'Ya fue atendido',
+  attended: 'Atendido',
+  attendedSaved: 'La visita quedó marcada como atendida.',
+  visitReason: 'Motivo',
+  visitReasonHint: 'Escriba por qué vuelve: cirugía, control u otro.',
+  visitReasonRequired: 'Escriba el motivo de la siguiente cita.',
+  changeDay: 'Cambiar el día',
+  daySaved: 'El día quedó guardado.',
   withoutCedula: 'Sin cédula',
   takePhoto: 'Tome una foto de este código.',
   keepCode:
@@ -22,6 +40,16 @@ export const COPY = {
     'Compártalo con el paciente. Si sale de esta pantalla, el código no vuelve a mostrarse.',
   forbidden: 'No tiene permiso para esta acción.',
   snapshotRefreshOffline: 'Se necesita internet para actualizar la copia.',
+  confirmCancelCupo: 'Confirmo que quiero cancelar este cupo.',
+  confirmDeleteAccount: 'Confirmo que quiero eliminar esta cuenta.',
+  confirmDisableAccount: 'Confirmo que quiero deshabilitar esta cuenta.',
+  confirmDiscardCall: 'Confirmo que quiero descartar esta acción.',
+  confirmDiscardQueue: 'Confirmo que quiero borrar las acciones sin enviar.',
+  cancelCupoBody:
+    'El lugar queda libre. Esta acción no se puede deshacer desde esta pantalla.',
+  discardCallBody:
+    'Se borra de este dispositivo. Si el servidor ya la guardó, volverá en la siguiente copia.',
+  discardQueueBody: 'Hay acciones sin enviar. Se borrarán de este dispositivo.',
 } as const
 
 export function patientCodeMessage(groupedCode: string): string {
@@ -39,6 +67,9 @@ export function whatsappShareUrl(message: string, phone?: string | null): string
 
 export const ACTION_LABELS: Record<string, string> = {
   register_patient: 'Registrar paciente',
+  book_follow_up: 'Agendar siguiente cita',
+  mark_attended: 'Ya fue atendido',
+  staff_change_registration_day: 'Cambiar el día',
   cancel_registration: 'Cancelar registro',
   reissue_secret_code: 'Emitir un código nuevo',
   open_service_day: 'Abrir un día',

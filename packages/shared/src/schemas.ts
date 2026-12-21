@@ -22,6 +22,8 @@ const deviceFields = {
 
 export const listOpenDaysArgs = z.object({}).strict();
 
+export const listPatientsArgs = z.object({}).strict();
+
 export const registerSelfArgs = z
   .object({
     ...identityMaybeCedula,
@@ -93,6 +95,26 @@ export const bookReturnVisitArgs = z
     }
   });
 
+export const bookFollowUpArgs = z.object({
+  patient_id: z.string().uuid(),
+  service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  visit_reason: z.string().trim().min(1).max(200),
+  ...deviceFields,
+});
+
+export const markAttendedArgs = z.object({
+  registration_id: z.string().uuid(),
+  version: z.number().int().positive(),
+  ...deviceFields,
+});
+
+export const staffChangeRegistrationDayArgs = z.object({
+  registration_id: z.string().uuid(),
+  service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  version: z.number().int().positive(),
+  ...deviceFields,
+});
+
 export const cancelRegistrationArgs = z.object({
   registration_id: z.string().uuid(),
   version: z.number().int().positive(),
@@ -128,6 +150,7 @@ export const recordPatientViewArgs = z.object({
 
 export const rpcSchemas = {
   list_open_days: listOpenDaysArgs,
+  list_patients: listPatientsArgs,
   register_self: registerSelfArgs,
   identify_patient: identifyPatientArgs,
   identify_patient_by_name: identifyPatientByNameArgs,
@@ -136,6 +159,9 @@ export const rpcSchemas = {
   lookup_registration: lookupRegistrationArgs,
   change_registration_day: changeRegistrationDayArgs,
   register_patient: registerPatientArgs,
+  book_follow_up: bookFollowUpArgs,
+  mark_attended: markAttendedArgs,
+  staff_change_registration_day: staffChangeRegistrationDayArgs,
   cancel_registration: cancelRegistrationArgs,
   reissue_secret_code: reissueSecretCodeArgs,
   open_service_day: openServiceDayArgs,
@@ -148,6 +174,9 @@ export type RpcName = keyof typeof rpcSchemas;
 
 export const QUEUED_RPCS = [
   "register_patient",
+  "book_follow_up",
+  "mark_attended",
+  "staff_change_registration_day",
   "cancel_registration",
   "reissue_secret_code",
   "open_service_day",

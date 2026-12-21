@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { COPY } from "@mmi/shared";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,12 +116,18 @@ describe("permissions create staff", () => {
 
     await screen.findByText("Daniela Saavedra");
     fireEvent.click(screen.getByRole("button", { name: "Deshabilitar" }));
-    expect(screen.getByRole("dialog", { name: "Deshabilitar a Daniela Saavedra" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    const disableDialog = screen.getByRole("dialog", { name: "Deshabilitar a Daniela Saavedra" });
+    expect(within(disableDialog).getByRole("button", { name: "Deshabilitar" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(COPY.confirmDisableAccount));
+    expect(within(disableDialog).getByRole("button", { name: "Deshabilitar" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Volver" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Eliminar" }));
-    expect(screen.getByRole("dialog", { name: "Eliminar a Daniela Saavedra" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    const deleteDialog = screen.getByRole("dialog", { name: "Eliminar a Daniela Saavedra" });
+    expect(within(deleteDialog).getByRole("button", { name: "Eliminar" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(COPY.confirmDeleteAccount));
+    expect(within(deleteDialog).getByRole("button", { name: "Eliminar" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Volver" }));
 
     fireEvent.click(screen.getAllByRole("button", { name: "Contraseña" })[1]);
     expect(screen.getByRole("dialog", { name: "Contraseña de Daniela Saavedra" })).toBeTruthy();

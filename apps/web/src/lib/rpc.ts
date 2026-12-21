@@ -1,4 +1,4 @@
-import { classifyRpcFailure, type QueuedRpcName, type RpcFailureKind } from "@mmi/shared";
+import { classifyRpcFailure, isQueuedRpc, type QueuedRpcName, type RpcFailureKind } from "@mmi/shared";
 import { requireClient } from "./supabase";
 
 export class RpcError extends Error {
@@ -49,13 +49,5 @@ export async function callRpc<T>(name: string, args: Record<string, unknown>): P
 }
 
 export function isQueuedName(name: string): name is QueuedRpcName {
-  return [
-    "register_patient",
-    "cancel_registration",
-    "reissue_secret_code",
-    "open_service_day",
-    "close_service_day",
-    "set_capacity",
-    "record_patient_view",
-  ].includes(name);
+  return isQueuedRpc(name);
 }

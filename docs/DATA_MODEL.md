@@ -40,8 +40,8 @@ The clear code is six digits, shown in two groups of three, for example `482-193
 | --- | --- |
 | `days.manage` | Open a day, close a day, correct the date metadata the product already allows |
 | `capacity.manage` | Raise or lower a day's capacity inside the rule in [PRODUCT.md](PRODUCT.md) |
-| `patients.register` | Create a registration at the desk, cancel one, and issue a new secret code |
-| `patients.search` | Find a patient by cédula or name and open the record without the secret code |
+| `patients.register` | Create a registration at the desk, book the next visit, cancel one, issue a new secret code, and list stored patients for lookup |
+| `patients.search` | Find a stored patient by cédula or name and open the record without the secret code |
 | `patients.print` | Print the sheet |
 
 The seed grants every staff user, including the super admin, all five keys. Further grants and revokes change `user_permissions` only. An enabled super admin always passes `has_permission` for every key, even if those rows are missing. `revoke_permission` refuses a super admin as the target. `is_super_admin` is not a row in `permissions`. There is no key for reading a patient's activity.
@@ -152,7 +152,7 @@ A transaction that lowers `capacity` must count active registrations on that day
 
 ### `registrations`
 
-A patient has at most one row with `status = 'active'`. Enforce that with a partial unique index on `patient_id` where `status = 'active'`. A visit whose service day is before today in `America/La_Paz` stays `active` until that person books again. The next booking sets it to `completed` in the same transaction that inserts the new active row.
+A patient may have one upcoming `active` row and one later `active` row at the same time. They may not have two `active` rows on the same day, and they may not have a third upcoming `active` row. Enforce one active row per `(patient_id, service_day_id)` with a partial unique index. A visit whose service day is before today in `America/La_Paz` stays `active` until that person books again, or until a later `active` row already exists and the leftover past row is completed. Booking the next visit inserts the later row and leaves the current cupo `active`. A return visit after the old day has passed sets the past row to `completed` in the same transaction that inserts the new active row.
 
 | Column | Notes |
 | --- | --- |
@@ -161,7 +161,9 @@ A patient has at most one row with `status = 'active'`. Enforce that with a part
 | `service_day_id` | not null |
 | `status` | `active`, `cancelled`, or `completed` |
 | `ticket_number` | integer, null only before the server accepts the row. Unique per `service_day_id` when not null. Never reused, including after cancel or after a move to another day. Stored for that accounting. Screens and printed sheets do not show it, because attention is first come, first served |
-| `version` | integer, not null, starts at 1. Increment on day change and on cancel |
+| `visit_reason` | not null, default `''`. Staff write this when they book the next visit. Empty on the first cupo. Not a chart field and not a doctor exam |
+| `attended_at` | null until staff mark `Ya fue atendido` on the current cupo. May be set before that service day. Does not change `status` and does not free a place |
+| `version` | integer, not null, starts at 1. Increment on day change, on cancel, and when staff mark attended |
 | `source` | `patient_web` or `admin_app` |
 | `registered_by_user_id` | null when the patient registered themselves. References `staff_profiles` when staff registered them |
 | `device_id` | null for patient-site writes |
@@ -170,11 +172,11 @@ A patient has at most one row with `status = 'active'`. Enforce that with a part
 | `created_at` | server time, not null |
 | `updated_at` | not null |
 
-Changing the day updates this row. It does not insert a second active row. The transaction frees the old day, takes a place on the new day, retires the old ticket number, assigns a new ticket number, and increments `version`. The request includes the `version` the client last saw. A mismatch rejects the write. A service day already before today cannot be moved.
+Changing the day updates one row. Patients move a later cupo when one exists; otherwise they move the upcoming registration, and they need the secret code. Staff move a chosen active row from the patient file, without the secret code. The transaction frees the old day, takes a place on the new day, retires the old ticket number, assigns a new ticket number, and increments `version`. The request includes the `version` of the row being moved. A mismatch rejects the write. A service day already before today cannot be moved. The person cannot move onto a day that already has an active cupo for them.
 
 Cancelling sets `status` to `cancelled`, increments `version`, and frees a place. The ticket number stays on the row so it is not issued again. Staff cancel with `patients.register`. Patients do not cancel in v1; they change the day or ask staff.
 
-Completing sets `status` to `completed`, increments `version`, and leaves the ticket number retired. It does not return a place on the past day. Completing happens only inside the transaction that creates the next active registration, and only when the old service day is before today.
+Completing sets `status` to `completed`, increments `version`, and leaves the ticket number retired. It does not return a place on the past day. Completing a leftover past visit happens inside the transaction that creates the next active registration after that day has passed, or when a later active cupo already exists. Booking a next visit does not complete the current cupo.
 
 Capacity counts rows with `status = 'active'` only.
 
@@ -231,6 +233,8 @@ Each bullet is the body of one SQL function. The function commits or rolls back 
 
 - Create patient + active registration + ticket number + idempotency row.
 - Complete a past active visit + new active registration + ticket number + new secret-code hash + idempotency row.
+- Book a later visit + ticket number + visit reason + idempotency row. The current cupo stays `active`. The secret-code hash does not change.
+- Mark attended + version increment + idempotency row. Status stays `active`.
 - Move day + retire old ticket + assign new ticket + version increment + idempotency row.
 - Cancel + version increment + idempotency row.
 - Capacity or day status change + idempotency row.

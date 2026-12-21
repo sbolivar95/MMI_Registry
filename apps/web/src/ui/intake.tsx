@@ -4,8 +4,10 @@ import {
   MAIN_PROBLEM_LABELS,
   MAIN_PROBLEMS,
   ageYears,
+  historyConditionsOf,
   historyLabels,
   isRealIsoDate,
+  mainProblemsOf,
   problemLabels,
   todayInLaPaz,
   type HistoryCondition,
@@ -163,6 +165,44 @@ export function visitErrors(values: VisitValues): VisitErrors {
   if (values.history_other.trim().length > 240)
     errors.history_other = 'El otro antecedente es demasiado largo.'
   return errors
+}
+
+export function fromStoredChart(
+  identity: {
+    given_names: string
+    first_surname: string
+    second_surname?: string | null
+    identifier_value?: string
+    identifier_complement?: string
+  },
+  chart: StoredIntake,
+): { personal: PersonalValues; visit: VisitValues } {
+  return {
+    personal: {
+      given_names: identity.given_names,
+      first_surname: identity.first_surname,
+      second_surname: identity.second_surname ?? '',
+      identifier_value: identity.identifier_value ?? '',
+      identifier_complement: identity.identifier_complement ?? '',
+      birth_date: chart.birth_date,
+      gender: chart.gender,
+      has_disability: chart.has_disability,
+      disability_detail: chart.disability_detail,
+      address: chart.address,
+      occupation: chart.occupation,
+      has_glasses: chart.has_glasses,
+      phone_primary: chart.phone_primary,
+      phone_secondary: chart.phone_secondary,
+      has_allergies: chart.has_allergies,
+      allergy_detail: chart.allergy_detail,
+    },
+    visit: {
+      main_problems: mainProblemsOf(chart),
+      history: historyConditionsOf(chart),
+      history_other: chart.history_other,
+      history_other_checked: Boolean(chart.history_other.trim()),
+    },
+  }
 }
 
 export function toRegistrationArgs(

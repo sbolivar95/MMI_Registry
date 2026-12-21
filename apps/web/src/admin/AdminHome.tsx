@@ -1,13 +1,32 @@
-import { snapshotMiss } from "@mmi/shared";
+import { COPY, snapshotMiss } from "@mmi/shared";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { db, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
 import { formatCivilDate, formatSnapshotTime, fullName, identityLabel } from "../lib/format";
-import { refreshSnapshot } from "../lib/sync";
+import { callRpc } from "../lib/rpc";
+import { matchesStaffSearch } from "../lib/search";
+import { Field } from "../ui/Field";
 import { Notice } from "../ui/Notice";
+import { paginate, TablePager } from "../ui/TablePager";
 import { AdminShell, RequireKey, useDeskData } from "./AdminShell";
 
-type Hit = { patient: PatientRecord; registration: RegistrationRecord; day: ServiceDay | undefined };
+type DirectoryRow = {
+  id: string;
+  given_names: string;
+  first_surname: string;
+  second_surname: string | null;
+  identifier_type?: string;
+  identifier_value: string;
+  identifier_complement: string;
+  service_date?: string | null;
+};
+
+type Hit = {
+  key: string;
+  patient: DirectoryRow;
+  registration?: RegistrationRecord;
+  day?: ServiceDay;
+};
 
 export function AdminHome() {
   return (
@@ -20,108 +39,187 @@ export function AdminHome() {
 }
 
 function Search() {
-  useDeskData();
-  const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<Hit[]>([]);
+  const desk = useDeskData();
+  const [rows, setRows] = useState<Hit[]>([]);
   const [downloadedAt, setDownloadedAt] = useState<string | null>(null);
-  const [searched, setSearched] = useState(false);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
-    void db.meta.get("snapshot").then((meta) => setDownloadedAt(meta?.downloadedAt ?? null));
-  }, []);
+    void loadRows();
+  }, [desk]);
 
-  async function runSearch(value: string) {
-    setSearched(true);
-    const needle = value.trim().toLowerCase().replace(/\s+/g, "");
-    if (!needle) {
-      setHits([]);
-      return;
-    }
-    const [patients, registrations, days] = await Promise.all([
+  async function loadRows() {
+    const [patients, registrations, days, meta] = await Promise.all([
       db.patients.toArray(),
       db.registrations.toArray(),
       db.days.toArray(),
+      db.meta.get("snapshot"),
     ]);
-    let found = matchHits(patients, registrations, days, needle);
-    if (found.length === 0 && navigator.onLine) {
-      await refreshSnapshot().catch(() => undefined);
-      const [freshPatients, freshRegistrations, freshDays] = await Promise.all([
-        db.patients.toArray(),
-        db.registrations.toArray(),
-        db.days.toArray(),
-      ]);
-      found = matchHits(freshPatients, freshRegistrations, freshDays, needle);
-      const meta = await db.meta.get("snapshot");
-      setDownloadedAt(meta?.downloadedAt ?? null);
+    let people = directoryFromSnapshot(patients, registrations, days);
+    if (navigator.onLine) {
+      try {
+        const listed = await callRpc<DirectoryRow[]>("list_patients", {});
+        if (Array.isArray(listed)) {
+          const seen = new Set(listed.map((row) => row.id));
+          people = [...listed, ...people.filter((row) => !seen.has(row.id))];
+        }
+      } catch {
+        /* Keep the snapshot table. */
+      }
     }
-    setHits(found);
+    setRows(searchHits(people, registrations, days));
+    setDownloadedAt(meta?.downloadedAt ?? null);
   }
 
+  const visible = rows.filter((hit) => matchesStaffSearch(hit.patient, query));
+  const paged = paginate(visible, page);
   const when = downloadedAt ? formatSnapshotTime(downloadedAt) : "esta sesión";
+  const miss =
+    query.trim() && visible.length === 0
+      ? navigator.onLine
+        ? COPY.staffPatientMiss
+        : snapshotMiss(when)
+      : null;
 
   return (
     <section className="stack">
-      <div className="search-panel stack">
-        <h1>Buscar paciente</h1>
-        <label className="field">
-          <span className="field-label">Cédula o nombre</span>
+      <h1>Buscar paciente</h1>
+      <form
+        className="search-bar"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+        }}
+      >
+        <Field label="Cédula o nombre">
           <input
-            className="search"
             autoFocus
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              void runSearch(event.target.value);
+              setPage(1);
             }}
+            autoComplete="off"
           />
-        </label>
+        </Field>
+      </form>
+      <p className="muted">{COPY.staffRegisterHint}</p>
+      {miss ? <Notice>{miss}</Notice> : null}
+      <div className="desk-card stack">
+        <h2>{COPY.staffPatientList}</h2>
+        {visible.length === 0 && !miss ? <p className="muted">No hay pacientes para mostrar.</p> : null}
+        {visible.length > 0 ? (
+          <>
+            <div className="desk-table-wrap">
+              <table className="desk-table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Cédula</th>
+                    <th>Día</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paged.items.map((hit) => (
+                    <tr key={hit.key}>
+                      <td data-label="Nombre">{fullName(hit.patient)}</td>
+                      <td data-label="Cédula">
+                        {identityLabel(
+                          hit.patient.identifier_value,
+                          hit.patient.identifier_complement,
+                          hit.patient.identifier_type,
+                        )}
+                      </td>
+                      <td data-label="Día">{dayLabel(hit)}</td>
+                      <td data-label="Estado">
+                        <span className="table-status">
+                          {hit.registration?.ticket_number == null && hit.registration ? (
+                            <span className="chip chip-warn">provisional</span>
+                          ) : null}
+                          {hit.registration?.attended_at ? (
+                            <span className="chip chip-ok">{COPY.attended}</span>
+                          ) : null}
+                          {hit.registration?.visit_reason?.trim() ? (
+                            <span>
+                              {COPY.visitReason}: {hit.registration.visit_reason.trim()}
+                            </span>
+                          ) : null}
+                        </span>
+                      </td>
+                      <td data-label="Acción">
+                        <Link className="secondary" to={`/admin/paciente/${hit.patient.id}`}>
+                          Abrir
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TablePager
+              page={paged.page}
+              pageCount={paged.pageCount}
+              total={paged.total}
+              onPage={setPage}
+            />
+          </>
+        ) : null}
       </div>
-      {searched && query.trim() && hits.length === 0 ? (
-        <Notice>
-          {navigator.onLine ? "No hay un registro activo con esos datos en la copia actual." : snapshotMiss(when)}
-        </Notice>
-      ) : null}
-      <ul className="result-list">
-        {hits.map((hit) => (
-          <li key={hit.registration.id}>
-            <Link className="result-link" to={`/admin/paciente/${hit.patient.id}`}>
-              <span className="result-name">{fullName(hit.patient)}</span>
-              <span>
-                {identityLabel(hit.patient.identifier_value, hit.patient.identifier_complement, hit.patient.identifier_type)}
-                {hit.day ? ` · ${formatCivilDate(hit.day.service_date)}` : ""}
-              </span>
-              {hit.registration.ticket_number == null ? (
-                <span className="chip chip-warn">provisional</span>
-              ) : null}
-            </Link>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
 
-function matchHits(
+function directoryFromSnapshot(
   patients: PatientRecord[],
   registrations: RegistrationRecord[],
   days: ServiceDay[],
-  needle: string,
-): Hit[] {
-  return patients.flatMap((patient) => {
-    const name = fullName(patient).toLowerCase().replace(/\s+/g, "");
-    const cedula =
-      patient.identifier_type === "none"
-        ? ""
-        : `${patient.identifier_value}${patient.identifier_complement}`.toLowerCase();
-    const nameMatch = name.includes(needle);
-    const cedulaMatch = Boolean(cedula) && cedula.includes(needle);
-    if (!nameMatch && !cedulaMatch) return [];
-    return registrations
-      .filter((registration) => registration.patient_id === patient.id && registration.status === "active")
-      .map((registration) => ({
-        patient,
-        registration,
-        day: days.find((day) => day.id === registration.service_day_id),
-      }));
+): DirectoryRow[] {
+  return patients
+    .map((patient) => {
+      const upcoming = registrations
+        .filter((row) => row.patient_id === patient.id && row.status === "active")
+        .map((registration) => days.find((day) => day.id === registration.service_day_id)?.service_date)
+        .filter((value): value is string => Boolean(value))
+        .sort();
+      return {
+        id: patient.id,
+        given_names: patient.given_names,
+        first_surname: patient.first_surname,
+        second_surname: patient.second_surname,
+        identifier_type: patient.identifier_type,
+        identifier_value: patient.identifier_type === "none" ? "" : patient.identifier_value,
+        identifier_complement: patient.identifier_complement,
+        service_date: upcoming[0] ?? null,
+      };
+    })
+    .sort((a, b) => fullName(a).localeCompare(fullName(b), "es"));
+}
+
+function searchHits(people: DirectoryRow[], registrations: RegistrationRecord[], days: ServiceDay[]): Hit[] {
+  return people.flatMap((patient) => {
+    const active = registrations.filter((row) => row.patient_id === patient.id && row.status === "active");
+    if (active.length === 0) {
+      return [
+        {
+          key: patient.id,
+          patient,
+          day: patient.service_date ? days.find((day) => day.service_date === patient.service_date) : undefined,
+        },
+      ];
+    }
+    return active.map((registration) => ({
+      key: registration.id,
+      patient,
+      registration,
+      day: days.find((day) => day.id === registration.service_day_id),
+    }));
   });
+}
+
+function dayLabel(hit: Hit) {
+  const iso = hit.day?.service_date ?? hit.patient.service_date;
+  return iso ? formatCivilDate(iso) : "Sin cupo actual";
 }

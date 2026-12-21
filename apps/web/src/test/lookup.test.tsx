@@ -107,4 +107,35 @@ describe("patient lookup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cambiar el día" }));
     expect(await screen.findByRole("heading", { name: "Cambie su día" })).toBeInTheDocument();
   });
+
+  it("shows the later cupo and moves that day", async () => {
+    const withNext = {
+      ...view,
+      next_service_date: "2026-12-22",
+      next_registration_id: "reg-2",
+      next_version: 3,
+      next_visit_reason: "Control postoperatorio",
+    };
+    callRpc.mockImplementation(async (name: string, args: { secret_code?: string; version?: number }) => {
+      if (name === "list_open_days") return [{ service_date: "2026-12-23", remaining: 4 }];
+      if (name === "find_registration") return withNext;
+      if (name === "lookup_registration" && args.secret_code === "482193") return withNext;
+      if (name === "change_registration_day") {
+        expect(args.version).toBe(3);
+        return { service_date: "2026-12-23", ticket_number: 2, version: 4 };
+      }
+      throw new RpcError("No encontramos un registro con esos datos.", "attention", "not_found");
+    });
+
+    renderFlow();
+    fireEvent.change(screen.getByLabelText("Cédula de identidad"), { target: { value: "1234567" } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar mi registro" }));
+    expect(await screen.findByText(/Siguiente cita: martes, 22 de diciembre de 2026/)).toBeInTheDocument();
+    expect(screen.getByText("Motivo: Control postoperatorio")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^Código secreto/), { target: { value: "482193" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar el día" }));
+    expect(await screen.findByRole("heading", { name: "Cambie su día" })).toBeInTheDocument();
+    expect(screen.getByText(/Día actual: martes, 22 de diciembre de 2026/)).toBeInTheDocument();
+  });
 });

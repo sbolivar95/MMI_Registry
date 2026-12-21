@@ -5,6 +5,7 @@ import { db, type PrintOnce, type SnapshotMeta, type StaffProfile } from "../lib
 import { formatSnapshotTime } from "../lib/format";
 import { supabase } from "../lib/supabase";
 import { refreshSnapshot, replayQueue } from "../lib/sync";
+import { ConfirmDangerDialog } from "../ui/Dialog";
 import { PrintSheet } from "../ui/PrintSheet";
 import { StaffCodeShare } from "../ui/StaffCodeShare";
 
@@ -90,6 +91,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [discardOnExit, setDiscardOnExit] = useState(false);
 
   async function reloadMeta() {
     const [snapshot, pending, attention, storedCodes] = await Promise.all([
@@ -194,12 +196,20 @@ export function AdminShell({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signOut() {
-    const stored = await db.outbox.count();
-    if (stored > 0 && !window.confirm("Hay acciones sin enviar. ¿Desea borrarlas de este dispositivo?")) return;
+  async function finishSignOut() {
+    setDiscardOnExit(false);
     await supabase?.auth.signOut();
     await db.delete();
     navigate("/admin/entrar");
+  }
+
+  async function signOut() {
+    const stored = await db.outbox.count();
+    if (stored > 0) {
+      setDiscardOnExit(true);
+      return;
+    }
+    await finishSignOut();
   }
 
   return (
@@ -362,6 +372,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
         )}
         <div className="admin-main">{children}</div>
       </div>
+      {discardOnExit ? (
+        <ConfirmDangerDialog
+          title="Salir"
+          body={COPY.discardQueueBody}
+          checkboxLabel={COPY.confirmDiscardQueue}
+          confirmLabel="Salir"
+          onClose={() => setDiscardOnExit(false)}
+          onConfirm={() => void finishSignOut()}
+        />
+      ) : null}
     </div>
     </StaffContext.Provider>
   );

@@ -2,7 +2,7 @@
 
 Patients need internet. This document is about admin devices only. The tools are in [ARCHITECTURE.md](ARCHITECTURE.md). The rows they mirror are in [DATA_MODEL.md](DATA_MODEL.md).
 
-An admin device that has been online once can search, register, edit days and capacity, and print with no network. It does that from a downloaded snapshot plus a queue of Supabase function calls. It does not merge databases with other devices. When the network returns, it refreshes the Auth session, sends the saved calls in order, then replaces the snapshot.
+An admin device that has been online once can search, register, book the next visit, edit days and capacity, and print with no network. It does that from a downloaded snapshot plus a queue of Supabase function calls. It does not merge databases with other devices. When the network returns, it refreshes the Auth session, sends the saved calls in order, then replaces the snapshot.
 
 ## What is downloaded
 
@@ -13,7 +13,7 @@ The snapshot contains:
 - The signed-in staff user and their permission keys
 - Every `service_days` row whose `service_date` is today or later in `America/La_Paz`
 - Every registration on those days, including cancelled rows so ticket numbers already retired stay visible. Completed visits on those days are included the same way.
-- The `patients` rows those registrations point at: names, identifier type, identifier fields, the pre-registration chart (birth date, contact, disability, glasses, allergies, main problem, and history through “Have you had”), registration status, day, ticket number, `version`. A `none` identifier value is stored so the row can round-trip; screens show `Sin cédula` instead of that value. `email` may be present on an older row and is null for a new registration. Screens do not show it.
+- Every `patients` row: names, identifier type, identifier fields, and the pre-registration chart (birth date, contact, disability, glasses, allergies, main problem, and history through “Have you had”). A `none` identifier value is stored so the row can round-trip; screens show `Sin cédula` instead of that value. `email` may be present on an older row and is null for a new registration. Screens do not show it. Registrations on today or later still carry status, day, ticket number, `visit_reason`, `attended_at`, and `version`. A person with no upcoming cupo stays in the snapshot so Buscar can open the file.
 - `snapshot_downloaded_at` from the server clock, plus the `device_id`
 
 The snapshot does not contain:
@@ -35,7 +35,7 @@ A patient who registers on the website after this download is not on the device.
 
 `No está en la copia de este dispositivo. Conéctese a internet para buscar en el registro completo. La copia es del {fecha}.`
 
-Do not show "no registrado" for an offline miss.
+Do not show "no registrado" for an offline miss. Staff registration of a return visit uses that same lookup against the snapshot when there is no network. A miss stays on the search; it does not open a blank form. The patient table on that screen is the copy on the device until internet returns.
 
 ## Local writes
 
@@ -72,7 +72,7 @@ When the device has a working connection:
 5. On a business rejection (see below), mark that call `needs_attention`, store the error, and stop. Calls behind it stay `pending` and are not sent.
 6. After the queue is fully synced, call `download_snapshot` and replace the local snapshot.
 
-A business rejection is not retried automatically. The staff user either edits the call and queues the corrected one, or discards it. Discard removes it from the queue and from the local snapshot only. It does not delete a row the server already stored. If the server stored it, the next snapshot brings it back.
+A business rejection is not retried automatically. The staff user either edits the call and queues the corrected one, or discards it. Discard opens a dialog; the confirm button stays disabled until staff checks `Confirmo que quiero descartar esta acción.` Discard removes it from the queue and from the local snapshot only. It does not delete a row the server already stored. If the server stored it, the next snapshot brings it back.
 
 A business rejection is a Postgres exception that PostgREST returns as a client error with a JSON message. Show that message in Spanish. Do not classify it as a network failure.
 
@@ -85,7 +85,8 @@ The server returns a specific error. The admin UI shows that reason in Spanish.
 | The day is full when the call arrives | Needs attention. The local registration is not confirmed |
 | The day is closed or does not exist | Needs attention |
 | Capacity would fall below the active count already on the server | Needs attention. The local capacity number is not confirmed |
-| The patient already has a cupo for today or a later day (website or another device) | Needs attention. Do not create a second one |
+| The patient already has a cupo for today or a later day (website or another device) | Needs attention. Do not create a second first registration |
+| The patient already has a later cupo | Needs attention. Do not create a second later day |
 | Day move sent a `version` that is not the server's current `version` | Needs attention. Show the server day from the error body |
 | Idempotency key reused with different arguments | Needs attention |
 

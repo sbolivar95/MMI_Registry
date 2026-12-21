@@ -40,6 +40,8 @@ export type RegistrationRecord = {
   ticket_number: number | null;
   version: number;
   source: string;
+  visit_reason?: string;
+  attended_at?: string | null;
   provisional_ref: string | null;
   local: boolean;
   localKey: string | null;

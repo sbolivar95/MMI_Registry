@@ -1,8 +1,8 @@
-import { PERMISSION_KEYS, PERMISSION_LABELS, type PermissionKey } from "@mmi/shared";
+import { COPY, PERMISSION_KEYS, PERMISSION_LABELS, type PermissionKey } from "@mmi/shared";
 import { useEffect, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import { callRpc, RpcError } from "../lib/rpc";
 import { requireClient } from "../lib/supabase";
-import { Dialog } from "../ui/Dialog";
+import { ConfirmDangerDialog, Dialog } from "../ui/Dialog";
 import { Notice } from "../ui/Notice";
 import { AdminShell, ForbiddenNotice, useStaff } from "./AdminShell";
 
@@ -378,21 +378,36 @@ function ConfirmDialog({
     }
   }
 
-  return (
-    <Dialog title={copy.title} onClose={onClose}>
-      <div className="stack">
-        {dialogError ? <Notice>{dialogError}</Notice> : null}
-        <p>{copy.body}</p>
-        <div className="dialog-actions">
-          <button className="secondary" type="button" onClick={onClose}>
-            Cancelar
-          </button>
-          <button className="primary" type="button" disabled={saving} onClick={() => void confirm()}>
-            {saving ? "Guardando…" : copy.action}
-          </button>
+  if (kind === "enable") {
+    return (
+      <Dialog title={copy.title} onClose={onClose}>
+        <div className="stack">
+          {dialogError ? <Notice>{dialogError}</Notice> : null}
+          <p>{copy.body}</p>
+          <div className="dialog-actions">
+            <button className="secondary" type="button" onClick={onClose}>
+              Volver
+            </button>
+            <button className="primary" type="button" disabled={saving} onClick={() => void confirm()}>
+              {saving ? "Guardando…" : copy.action}
+            </button>
+          </div>
         </div>
-      </div>
-    </Dialog>
+      </Dialog>
+    );
+  }
+
+  return (
+    <ConfirmDangerDialog
+      title={copy.title}
+      body={copy.body}
+      checkboxLabel={kind === "delete" ? COPY.confirmDeleteAccount : COPY.confirmDisableAccount}
+      confirmLabel={copy.action}
+      busy={saving}
+      error={dialogError}
+      onClose={onClose}
+      onConfirm={() => void confirm()}
+    />
   );
 }
 

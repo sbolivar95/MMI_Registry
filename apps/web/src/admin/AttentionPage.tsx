@@ -1,7 +1,8 @@
-import { actionLabel } from "@mmi/shared";
+import { actionLabel, COPY } from "@mmi/shared";
 import { useEffect, useState } from "react";
 import { db, type OutboxItem } from "../lib/db";
 import { discardOutboxItem, replayQueue, retryOutboxItem } from "../lib/sync";
+import { ConfirmDangerDialog } from "../ui/Dialog";
 import { AdminShell } from "./AdminShell";
 
 export function AttentionPage() {
@@ -14,6 +15,7 @@ export function AttentionPage() {
 
 function Queue() {
   const [items, setItems] = useState<OutboxItem[]>([]);
+  const [pendingDiscard, setPendingDiscard] = useState<string | null>(null);
 
   async function load() {
     setItems(await db.outbox.orderBy("createdAt").toArray());
@@ -41,13 +43,27 @@ function Queue() {
               <button className="secondary" type="button" onClick={() => void retryOutboxItem(item.idempotencyKey).then(load)}>
                 Reintentar
               </button>
-              <button className="secondary" type="button" onClick={() => void discardOutboxItem(item.idempotencyKey).then(load)}>
+              <button className="secondary" type="button" onClick={() => setPendingDiscard(item.idempotencyKey)}>
                 Descartar
               </button>
             </div>
           ) : null}
         </article>
       ))}
+      {pendingDiscard ? (
+        <ConfirmDangerDialog
+          title="Descartar esta acción"
+          body={COPY.discardCallBody}
+          checkboxLabel={COPY.confirmDiscardCall}
+          confirmLabel="Descartar"
+          onClose={() => setPendingDiscard(null)}
+          onConfirm={() => {
+            const key = pendingDiscard;
+            setPendingDiscard(null);
+            void discardOutboxItem(key).then(load);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

@@ -58,7 +58,7 @@ The React screens do not call Capacitor plugins for registration, search, the qu
 
 | Device | How it opens |
 | --- | --- |
-| Laptop | The website. The browser can also install it so the next open is an icon |
+| Laptop | The website. The start page has a small `Acceso del personal` link to `/admin`. The browser can also install it so the next open is an icon |
 | Android phone or tablet | The signed APK. The icon opens the bundled admin app. The phone does not need to visit the website first |
 | iPhone or iPad | The website. There is no App Store build and no iOS installer |
 
@@ -98,7 +98,11 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 | --- | --- | --- |
 | `list_open_days` | Patient site, anon | No |
 | `download_snapshot` | Staff | No. This is the download |
+| `list_patients` | Staff, `patients.search` or `patients.register`. Lookup table of every stored person | No |
 | `register_patient` | Staff, `patients.register` | Yes |
+| `book_follow_up` | Staff, `patients.register`. Next visit after the current cupo, with a written reason, even before that visit day. Does not rewrite the chart or rotate the code | Yes |
+| `mark_attended` | Staff, `patients.register`. Marks the current cupo as seen, even before that service day. Does not cancel or complete the cupo | Yes |
+| `staff_change_registration_day` | Staff, `patients.register`. Moves an upcoming cupo without the secret code | Yes |
 | `cancel_registration` | Staff, `patients.register` | Yes |
 | `reissue_secret_code` | Staff, `patients.register` | Yes |
 | `open_service_day` | Staff, `days.manage` | Yes |
@@ -140,9 +144,9 @@ Display dates and the snapshot freshness time in `America/La_Paz` with Spanish c
 - Offline use trusts that device. Each replayed function checks `auth.uid()` again.
 - When the network returns, the app refreshes the session first. Supabase access tokens expire in about an hour. The refresh token is what makes replay possible after that.
 - If the refresh fails, the queue stays on the device until that staff user signs in again. Do not replay the queue with the anon key.
-- Signing out clears the Supabase session. It also clears the local snapshot and the queue only after the queue is empty, or after the user confirms that pending calls will be discarded. Discarding pending calls does not delete rows already in Supabase.
+- Signing out clears the Supabase session. It also clears the local snapshot and the queue only after the queue is empty, or after the user confirms in a dialog (with a required checkbox) that pending calls will be discarded. Discarding pending calls does not delete rows already in Supabase.
 
-Patient flows have no Supabase Auth user. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person stored without a cédula, only when the complete name and birth date hit exactly one row. `book_return_visit` takes a new cupo for that person and leaves the chart as it is. `lookup_registration` and `change_registration_day` also receive the secret code. The function compares the code to a hash and rate-limits attempts. A wrong code does not print the sheet or change the day.
+Patient flows have no Supabase Auth user. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person stored without a cédula, only when the complete name and birth date hit exactly one row. `book_return_visit` takes a new cupo for that person after the old day has passed and leaves the chart as it is. The public site cannot book a second place while any cupo for today or later exists. `lookup_registration` and `change_registration_day` also receive the secret code. The function compares the code to a hash and rate-limits attempts. A wrong code does not print the sheet or change the day. When a later cupo exists, `change_registration_day` moves that later row.
 
 ## Writes
 

@@ -7,7 +7,7 @@ import { Field } from "../ui/Field";
 import { IntakeSummary } from "../ui/intake";
 import { ErrorSummary } from "../ui/Notice";
 import { PatientLayout } from "./PatientLayout";
-import type { RegistrationView } from "./registration";
+import { displayedVisitReason, type RegistrationView } from "./registration";
 
 export function RegistrationPage() {
   const navigate = useNavigate();
@@ -77,11 +77,15 @@ export function RegistrationPage() {
         secret_code: code.trim(),
         identifier_value: checked.identifier_value,
         identifier_complement: checked.identifier_complement,
+        service_date: checked.next_service_date ?? checked.service_date,
+        version: checked.next_version ?? checked.version,
+        occupied_date: checked.next_service_date ? checked.service_date : undefined,
       },
     });
   }
 
   const summary = [codeError, error].filter((message): message is string => Boolean(message));
+  const reason = displayedVisitReason(record);
 
   return (
     <PatientLayout wide title="Su registro" next="Para imprimir o cambiar el día, escriba el código de la foto.">
@@ -89,6 +93,16 @@ export function RegistrationPage() {
         <h2>{fullName(record)}</h2>
         <p>Cédula: {identityLabel(record.identifier_value, record.identifier_complement)}</p>
         <p>Día: {formatCivilDate(record.service_date)}</p>
+        {record.next_service_date ? (
+          <p>
+            {COPY.nextVisit}: {formatCivilDate(record.next_service_date)}
+          </p>
+        ) : null}
+        {reason ? (
+          <p>
+            {COPY.visitReason}: {reason}
+          </p>
+        ) : null}
         {record.chart?.birth_date ? <IntakeSummary chart={record.chart} /> : null}
       </section>
       <div className="stack no-print">

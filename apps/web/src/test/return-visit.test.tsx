@@ -106,6 +106,62 @@ describe("return visit", () => {
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
+  it("shows an already-booked person the later day staff already saved", async () => {
+    callRpc.mockImplementation(async (name: string) => {
+      if (name === "list_open_days") return [{ service_date: "2026-12-22", remaining: 4 }];
+      if (name === "identify_patient") {
+        return {
+          status: "upcoming",
+          given_names: "María",
+          first_surname: "López",
+          identifier_value: "1234567",
+          identifier_complement: "",
+          email: "",
+          service_date: "2026-12-21",
+          version: 1,
+          registration_id: "reg-1",
+          next_service_date: "2026-12-22",
+          next_version: 1,
+          chart: {
+            birth_date: "1962-03-14",
+            has_disability: false,
+            disability_detail: "",
+            address: "Calle 1",
+            occupation: "Comerciante",
+            has_glasses: true,
+            gender: "F",
+            phone_primary: "70000000",
+            phone_secondary: "",
+            has_allergies: true,
+            allergy_detail: "Penicilina",
+            problem_poor_vision_far: true,
+            problem_poor_vision_near: false,
+            problem_blindness: false,
+            problem_pain: false,
+            history_eye_surgery: false,
+            history_eye_injury: false,
+            history_cataracts: false,
+            history_glaucoma: false,
+            history_diabetes: true,
+            history_high_blood_pressure: false,
+            history_other: "",
+          },
+        };
+      }
+      return {};
+    });
+    render(
+      <MemoryRouter>
+        <RegisterPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Cédula de identidad"), { target: { value: "1234567" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(await screen.findByText(COPY.alreadyHasCupo)).toBeInTheDocument();
+    expect(screen.getByText(/Siguiente cita: martes, 22 de diciembre de 2026/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Elegir este día" })).not.toBeInTheDocument();
+  });
+
   it("points lookup at a new cupo when the visit has passed", async () => {
     callRpc.mockImplementation(async () => {
       throw new RpcError(COPY.visitPassed, "attention", "visit_passed");

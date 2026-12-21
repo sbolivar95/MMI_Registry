@@ -21,6 +21,8 @@ export type SnapshotPayload = {
     ticket_number: number | null;
     version: number;
     source: string;
+    visit_reason?: string;
+    attended_at?: string | null;
   }[];
   patients: {
     id: string;
@@ -203,10 +205,52 @@ async function applyOptimistic(name: QueuedRpcName, args: Record<string, unknown
       ticket_number: null,
       version: 1,
       source: "admin_app",
+      visit_reason: "",
+      attended_at: null,
       provisional_ref: provisional,
       local: true,
       localKey: idempotencyKey,
     });
+  }
+  if (name === "book_follow_up") {
+    const provisional = await nextProvisionalRef();
+    const day = await db.days.where("service_date").equals(String(args.service_date)).first();
+    await db.registrations.put({
+      id: crypto.randomUUID(),
+      patient_id: String(args.patient_id),
+      service_day_id: day?.id ?? `local-${args.service_date}`,
+      status: "active",
+      ticket_number: null,
+      version: 1,
+      source: "admin_app",
+      visit_reason: String(args.visit_reason ?? ""),
+      attended_at: null,
+      provisional_ref: provisional,
+      local: true,
+      localKey: idempotencyKey,
+    });
+  }
+  if (name === "mark_attended") {
+    const registration = await db.registrations.get(String(args.registration_id));
+    if (registration) {
+      await db.registrations.put({
+        ...registration,
+        attended_at: new Date().toISOString(),
+        version: registration.version + 1,
+      });
+    }
+  }
+  if (name === "staff_change_registration_day") {
+    const registration = await db.registrations.get(String(args.registration_id));
+    const day = await db.days.where("service_date").equals(String(args.service_date)).first();
+    if (registration) {
+      await db.registrations.put({
+        ...registration,
+        service_day_id: day?.id ?? registration.service_day_id,
+        ticket_number: null,
+        version: registration.version + 1,
+      });
+    }
   }
   if (name === "cancel_registration") {
     const registration = await db.registrations.get(String(args.registration_id));
@@ -251,6 +295,7 @@ export async function submitMutation(name: QueuedRpcName, args: Record<string, u
       await rememberPrint(String(parsed.idempotency_key), result as RegisterResult, parsed);
     }
     await refreshSnapshot();
+    pokeDesk();
     return result;
   } catch (error) {
     if (error instanceof RpcError && error.kind === "attention") throw error;

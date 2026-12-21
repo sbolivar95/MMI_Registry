@@ -12,6 +12,7 @@ type ChangeState = {
   secret_code: string;
   identifier_value: string;
   identifier_complement: string;
+  occupied_date?: string;
 };
 
 export function ChangeDayPage() {
@@ -78,7 +79,7 @@ export function ChangeDayPage() {
           days={days}
           value={chosen}
           onChange={setChosen}
-          exclude={state.service_date}
+          exclude={[state.service_date, state.occupied_date].filter((day): day is string => Boolean(day))}
           error={dayError}
         />
         <button className="primary" type="submit" disabled={!chosen}>

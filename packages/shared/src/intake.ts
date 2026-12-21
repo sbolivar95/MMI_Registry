@@ -186,6 +186,14 @@ export function storedIntake(input: {
   };
 }
 
+export function mainProblemsOf(chart: StoredIntake): MainProblem[] {
+  return MAIN_PROBLEMS.filter((key) => chart[PROBLEM_FLAGS[key]]);
+}
+
+export function historyConditionsOf(chart: StoredIntake): HistoryCondition[] {
+  return HISTORY_CONDITIONS.filter((key) => chart[HISTORY_FLAGS[key]]);
+}
+
 export function problemLabels(chart: StoredIntake): string[] {
   return MAIN_PROBLEMS.filter((key) => chart[PROBLEM_FLAGS[key]]).map((key) => MAIN_PROBLEM_LABELS[key]);
 }

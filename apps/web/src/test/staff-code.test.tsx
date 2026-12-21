@@ -110,11 +110,13 @@ vi.mock('../lib/db', () => ({
     registrations: {
       where: () => ({
         equals: () => ({
+          toArray: async () => [registration],
           filter: () => ({
             first: async () => registration,
           }),
         }),
       }),
+      toArray: async () => [registration],
     },
     days: {
       get: vi.fn(async () => ({
@@ -125,6 +127,16 @@ vi.mock('../lib/db', () => ({
         local: false,
         localKey: null,
       })),
+      toArray: async () => [
+        {
+          id: 'd1',
+          service_date: '2026-12-15',
+          capacity: 20,
+          status: 'open',
+          local: false,
+          localKey: null,
+        },
+      ],
     },
   },
 }))

@@ -27,6 +27,20 @@ describe("print sheets", () => {
     expect(screen.getByText(COPY.takePhoto)).toBeInTheDocument();
   });
 
+  it("prints the later cupo on an arrival sheet", () => {
+    render(
+      <PrintSheet
+        {...shared}
+        variant="arrival"
+        nextServiceDate="2026-12-22"
+        visitReason="Control postoperatorio"
+      />,
+    );
+    expect(screen.getByText(/Siguiente cita: martes, 22 de diciembre de 2026/)).toBeInTheDocument();
+    expect(screen.getByText(`${COPY.visitReason}: Control postoperatorio`)).toBeInTheDocument();
+    expect(screen.queryByText(formatSecretCode("482193"))).not.toBeInTheDocument();
+  });
+
   it("prints a provisional sheet without a number or code", () => {
     render(<PrintSheet {...shared} variant="provisional" />);
     expect(screen.getByText(COPY.provisionalLine)).toBeInTheDocument();

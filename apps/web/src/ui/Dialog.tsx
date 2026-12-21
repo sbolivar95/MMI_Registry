@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Notice } from "./Notice";
 
 export function Dialog({
   title,
@@ -42,5 +43,54 @@ export function Dialog({
         {children}
       </div>
     </div>
+  );
+}
+
+export function ConfirmDangerDialog({
+  title,
+  body,
+  checkboxLabel,
+  confirmLabel,
+  busy,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  body: string;
+  checkboxLabel: string;
+  confirmLabel: string;
+  busy?: boolean;
+  error?: string | null;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const [checked, setChecked] = useState(false);
+  const checkId = useId();
+
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <div className="stack">
+        {error ? <Notice>{error}</Notice> : null}
+        <p>{body}</p>
+        <label className="check-row" htmlFor={checkId}>
+          <input
+            id={checkId}
+            type="checkbox"
+            checked={checked}
+            onChange={(event) => setChecked(event.target.checked)}
+          />
+          {checkboxLabel}
+        </label>
+        <div className="dialog-actions">
+          <button className="secondary" type="button" onClick={onClose}>
+            Volver
+          </button>
+          <button className="primary" type="button" disabled={!checked || busy} onClick={onConfirm}>
+            {busy ? "Guardando…" : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </Dialog>
   );
 }

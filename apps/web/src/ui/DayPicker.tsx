@@ -14,11 +14,12 @@ export function DayPicker({
   days: OpenDay[];
   value: string;
   onChange: (date: string) => void;
-  exclude?: string;
+  exclude?: string | string[];
   error?: string;
   name?: string;
 }) {
-  const options = days.filter((day) => day.service_date !== exclude && day.remaining > 0);
+  const skipped = new Set(exclude == null ? [] : Array.isArray(exclude) ? exclude : [exclude]);
+  const options = days.filter((day) => !skipped.has(day.service_date) && day.remaining > 0);
   return (
     <fieldset className="day-grid">
       <legend>Elija el día</legend>

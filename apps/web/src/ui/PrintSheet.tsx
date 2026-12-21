@@ -9,6 +9,8 @@ export function PrintSheet({
   patientName,
   cedula,
   serviceDate,
+  nextServiceDate,
+  visitReason,
   secretCode,
   variant,
   extra,
@@ -17,12 +19,18 @@ export function PrintSheet({
   patientName: string;
   cedula: string;
   serviceDate: string;
+  nextServiceDate?: string | null;
+  visitReason?: string | null;
   secretCode?: string | null;
   variant: PrintSheetVariant;
   extra?: ReactNode;
   actions?: ReactNode;
 }) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(serviceDate) ? formatCivilDate(serviceDate) : serviceDate;
+  const nextDay =
+    nextServiceDate && /^\d{4}-\d{2}-\d{2}$/.test(nextServiceDate)
+      ? formatCivilDate(nextServiceDate)
+      : nextServiceDate;
   const grouped = secretCode ? formatSecretCode(normalizeSecretCode(secretCode)) : "";
 
   return (
@@ -31,6 +39,12 @@ export function PrintSheet({
       {patientName ? <h1>{patientName}</h1> : null}
       {cedula ? <p>Cédula: {cedula}</p> : null}
       {serviceDate ? <p>Día: {day}</p> : null}
+      {nextDay ? <p>{COPY.nextVisit}: {nextDay}</p> : null}
+      {visitReason ? (
+        <p>
+          {COPY.visitReason}: {visitReason}
+        </p>
+      ) : null}
       {variant === "provisional" ? <p>{COPY.provisionalLine}</p> : null}
       {variant === "registration" && grouped ? <p className="secret">{grouped}</p> : null}
       {variant === "registration" ? <p>{COPY.takePhoto}</p> : null}

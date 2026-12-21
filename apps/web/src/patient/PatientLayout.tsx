@@ -41,6 +41,11 @@ export function PatientLayout({
           {next ? <p className="lede">{next}</p> : null}
           {online ? children : <Notice>{COPY.patientOffline}</Notice>}
         </div>
+        {atHome ? (
+          <p className="patient-staff-access no-print">
+            <Link to="/admin">Acceso del personal</Link>
+          </p>
+        ) : null}
         <p className="patient-footer no-print">Medical Ministry International</p>
       </main>
     </div>

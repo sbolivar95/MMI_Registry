@@ -20,7 +20,7 @@ import {
 } from "../ui/intake";
 import { ErrorSummary, Notice } from "../ui/Notice";
 import { PatientLayout } from "./PatientLayout";
-import { asRegistrationView, type IdentifyResult } from "./registration";
+import { asRegistrationView, displayedVisitReason, type IdentifyResult } from "./registration";
 
 type FieldErrors = PersonalErrors & VisitErrors & { service_date?: string; birth_date?: string };
 
@@ -350,6 +350,16 @@ export function RegisterPage() {
           second_surname: step.view.second_surname,
         })}</h2> : null}
         {step.view.service_date ? <p>Día: {formatCivilDate(step.view.service_date)}</p> : null}
+        {step.view.next_service_date ? (
+          <p>
+            {COPY.nextVisit}: {formatCivilDate(step.view.next_service_date)}
+          </p>
+        ) : null}
+        {displayedVisitReason(step.view) ? (
+          <p>
+            {COPY.visitReason}: {displayedVisitReason(step.view)}
+          </p>
+        ) : null}
         {step.view.chart ? <IntakeSummary chart={step.view.chart} /> : null}
         {record ? (
           <Link className="primary choice" to="/mi-registro" state={record}>

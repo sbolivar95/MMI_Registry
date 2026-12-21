@@ -5,7 +5,7 @@ import { StartPage } from "../patient/StartPage";
 import { COPY } from "@mmi/shared";
 
 describe("patient start", () => {
-  it("offers create and return as the only choices", () => {
+  it("offers create and return as the patient choices", () => {
     render(
       <MemoryRouter>
         <StartPage />
@@ -14,6 +14,7 @@ describe("patient start", () => {
     expect(screen.getByRole("img", { name: "Medical Ministry International" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Crear un registro" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ya me registré" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Acceso del personal" })).toHaveAttribute("href", "/admin");
   });
 
   it("replaces the form when the browser is offline", () => {
@@ -26,6 +27,7 @@ describe("patient start", () => {
     );
     expect(screen.getByText(COPY.patientOffline)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Crear un registro" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Acceso del personal" })).toBeInTheDocument();
     if (online) Object.defineProperty(navigator, "onLine", online);
   });
 });

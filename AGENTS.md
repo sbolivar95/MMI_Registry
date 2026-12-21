@@ -13,7 +13,7 @@ Do not invent a second stack beside [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 5. **Permissions are rows, checked by key.** SQL functions call `has_permission(uid, key)`. The key list lives in [docs/DATA_MODEL.md](docs/DATA_MODEL.md). v1 gives every ordinary staff user the same keys. An enabled super admin always passes every key. Only `is_super_admin` may grant or revoke keys. That flag is not itself a grantable key.
 6. **Activity history is not in v1.** The patient file does not show Actividad. `audit_log` stays empty: a trigger discards inserts, and the migration deletes rows already stored. Add the history back only if the owner asks.
 7. **UI copy is Spanish (`es-BO`).** Docs and code identifiers stay in English. Format calendar days in `America/La_Paz`.
-8. **The signup form is the ophthalmic chart through “Have you had”.** That field list is in [docs/PRODUCT.md](docs/PRODUCT.md) and [docs/MEDICAL.pdf](docs/MEDICAL.pdf). Do not add the doctor exam or the surgical report to the patient form. Creating a record asks for the cédula first. A person with no cédula can still register. A return visit does not overwrite the chart from the public site. Do not add clinical columns beyond that pre-registration.
+8. **The signup form is the ophthalmic chart through “Have you had”.** That field list is in [docs/PRODUCT.md](docs/PRODUCT.md) and [docs/MEDICAL.pdf](docs/MEDICAL.pdf). Do not add the doctor exam or the surgical report to the patient form. Creating a record asks for the cédula first. Staff may also look up the complete name. A person with no cédula can still register. A return visit does not overwrite the chart from the public site. Do not add clinical columns beyond that pre-registration.
 9. **Medical files stay out of the offline snapshot.** The reserved `patient_documents` table is not a v1 screen.
 10. **Secrets stay out of the bundle and out of git.** The service-role key and the code pepper are not in the web app. Patient secret codes are stored only as a hash. The anon key is public and is not enough to read or write the tables.
 
@@ -33,7 +33,7 @@ Read [docs/UI.md](docs/UI.md) before adding or changing a screen. Reuse the CSS 
 
 When a screen is new or restyled:
 
-- Keep patient routes and admin routes on separate layouts. Do not put a staff control on a patient route.
+- Keep patient routes and admin routes on separate layouts. Do not put a staff control on a patient route, except the small `Acceso del personal` link on the start page.
 - Use the MMI navy and aqua tokens. Body text stays dark on a light surface. Color is not the only way to show state.
 - Patient type is at least `1.25rem` with a primary action at least `3.5rem` tall. Admin type may be denser; touch targets stay at least `2.75rem`.
 - Every control has a visible label. Placeholders do not replace labels. Show keyboard focus. Keep one `h1`.
@@ -55,7 +55,7 @@ Queued admin calls must use an RPC name and a Zod schema from `packages/shared`.
 
 ## Review checks
 
-- A patient route does not read Dexie and does not register a background sync. It calls only `list_open_days`, `identify_patient`, `identify_patient_by_name`, `register_self`, `book_return_visit`, `find_registration`, `lookup_registration`, and `change_registration_day`. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person without a cédula. `book_return_visit` is online-only and does not rewrite the chart. Printing and changing the day still require the secret code through `lookup_registration`.
+- A patient route does not read Dexie and does not register a background sync. It calls only `list_open_days`, `identify_patient`, `identify_patient_by_name`, `register_self`, `book_return_visit`, `find_registration`, `lookup_registration`, and `change_registration_day`. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person without a cédula. `book_return_visit` is online-only and does not rewrite the chart. The public site does not call `book_follow_up`, `mark_attended`, `staff_change_registration_day`, or `list_patients`. Printing and changing the day still require the secret code through `lookup_registration`.
 - The browser does not insert into business tables. Mutations go through the functions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - A mutation includes an idempotency key, online or offline.
 - A new staff action has a permission key, or the docs explain why it has none. Do not store an activity row until the owner asks.
