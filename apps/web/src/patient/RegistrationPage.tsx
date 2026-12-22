@@ -87,11 +87,19 @@ export function RegistrationPage() {
   const reason = displayedVisitReason(record);
 
   return (
-    <PatientLayout wide title="Su registro" next="Puede consultar su día. Para cambiarlo, escriba el código de la foto.">
+    <PatientLayout
+      wide
+      title="Su registro"
+      next={
+        record.service_date
+          ? "Puede consultar su día. Para cambiarlo, escriba el código de la foto."
+          : "Todavía no hay un día. Puede elegir uno ahora."
+      }
+    >
       <section className="stack">
         <h2>{fullName(record)}</h2>
         <p>Cédula: {identityLabel(record.identifier_value, record.identifier_complement)}</p>
-        <p>Día: {formatCivilDate(record.service_date)}</p>
+        {record.service_date ? <p>Día: {formatCivilDate(record.service_date)}</p> : <p>{COPY.noCurrentCupo}.</p>}
         {record.next_service_date ? (
           <p>
             {COPY.nextVisit}: {formatCivilDate(record.next_service_date)}
@@ -106,21 +114,29 @@ export function RegistrationPage() {
       </section>
       <div className="stack no-print">
         <ErrorSummary messages={summary} />
-        <Field label="Código secreto" hint="Seis números. Hace falta para cambiar el día." error={codeError}>
-          <input
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            inputMode="numeric"
-            autoComplete="off"
-            aria-invalid={codeError ? true : undefined}
-          />
-        </Field>
+        {record.service_date ? (
+          <Field label="Código secreto" hint="Seis números. Hace falta para cambiar el día." error={codeError}>
+            <input
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              aria-invalid={codeError ? true : undefined}
+            />
+          </Field>
+        ) : null}
         <button className="secondary" type="button" onClick={onPrint}>
           Imprimir
         </button>
-        <button className="secondary" type="button" disabled={busy} onClick={() => void onChangeDay()}>
-          Cambiar el día
-        </button>
+        {record.service_date ? (
+          <button className="secondary" type="button" disabled={busy} onClick={() => void onChangeDay()}>
+            Cambiar el día
+          </button>
+        ) : (
+          <Link className="primary choice" to="/registro">
+            {COPY.chooseDay}
+          </Link>
+        )}
         <Link className="secondary choice" to="/consultar">
           Consultar otro registro
         </Link>

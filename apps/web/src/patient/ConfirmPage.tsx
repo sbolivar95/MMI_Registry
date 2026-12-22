@@ -15,7 +15,7 @@ type Confirmation = {
 export function ConfirmPage() {
   const state = (useLocation().state ?? null) as Confirmation | null;
   const [saveError, setSaveError] = useState<string | null>(null);
-  if (!state?.secret_code || !state.service_date) {
+  if (!state?.secret_code) {
     return (
       <PatientLayout brandSize="start" title="Su código ya no está en esta página">
         <p>Si ya tomó la foto, puede cerrar esta página. Si no la tomó, pida un código nuevo en el hospital.</p>
@@ -24,14 +24,14 @@ export function ConfirmPage() {
   }
 
   const name = state.given_names?.trim();
-  const day = formatCivilDate(state.service_date);
+  const day = state.service_date ? formatCivilDate(state.service_date) : "";
   const code = formatSecretCode(normalizeSecretCode(state.secret_code));
 
   async function onSave() {
     setSaveError(null);
     try {
       await saveWelcomeCard({
-        kicker: "Lo esperamos el",
+        kicker: day ? "Lo esperamos el" : COPY.noDayYet,
         day,
         code,
         notes: [COPY.takePhoto, COPY.staffWillSearch, COPY.keepCode],
@@ -49,8 +49,14 @@ export function ConfirmPage() {
       next="Tome una foto ahora. Si sale de esta página, el código no vuelve a mostrarse."
     >
       <section className="welcome stack">
-        <p className="welcome-kicker">Lo esperamos el</p>
-        <p className="welcome-day">{day}</p>
+        {day ? (
+          <>
+            <p className="welcome-kicker">Lo esperamos el</p>
+            <p className="welcome-day">{day}</p>
+          </>
+        ) : (
+          <p className="welcome-kicker">{COPY.noDayYet}</p>
+        )}
         <p className="secret">{code}</p>
         <p>{COPY.takePhoto}</p>
         <p>{COPY.staffWillSearch}</p>

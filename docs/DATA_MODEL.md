@@ -40,7 +40,7 @@ The clear code is six digits, shown in two groups of three, for example `482-193
 | --- | --- |
 | `days.manage` | Open a day, close a day, correct the date metadata the product already allows |
 | `capacity.manage` | Raise or lower a day's online self-registration cupo inside the rule in [PRODUCT.md](PRODUCT.md) |
-| `patients.register` | Create a registration at the desk, book the next visit, cancel one, issue a new secret code, and list stored patients for lookup |
+| `patients.register` | Create a registration at the desk, assign a first visit day, book the next visit, cancel one, issue a new secret code, and list stored patients for lookup |
 | `patients.search` | Find a stored patient by cédula or name and open the record without the secret code |
 | `patients.print` | Print the sheet |
 
@@ -152,7 +152,7 @@ Unique on `(identifier_type, identifier_value, identifier_complement)`.
 
 ### `registrations`
 
-A patient may have one upcoming `active` row and one later `active` row at the same time. They may not have two `active` rows on the same day, and they may not have a third upcoming `active` row. Enforce one active row per `(patient_id, service_day_id)` with a partial unique index. A visit whose service day is before today in `America/La_Paz` stays `active` until that person books again, or until a later `active` row already exists and the leftover past row is completed. Booking the next visit inserts the later row and leaves the current cupo `active`. A return visit after the old day has passed sets the past row to `completed` in the same transaction that inserts the new active row.
+A patient may have one upcoming `active` row and one later `active` row at the same time. They may not have two `active` rows on the same day, and they may not have a third upcoming `active` row. A stored patient may also have no `active` row. Enforce one active row per `(patient_id, service_day_id)` with a partial unique index. A visit whose service day is before today in `America/La_Paz` stays `active` until that person books again, or until a later `active` row already exists and the leftover past row is completed. Booking the next visit inserts the later row and leaves the current cupo `active`. A return visit after the old day has passed sets the past row to `completed` in the same transaction that inserts the new active row. Creating a patient with no visit day inserts the `patients` row and no `registrations` row. Assigning the first day later inserts that first `active` row.
 
 | Column | Notes |
 | --- | --- |
@@ -231,8 +231,9 @@ Reserved for a later version. Create the empty table in the first migration. No 
 
 Each bullet is the body of one SQL function. The function commits or rolls back as one transaction:
 
-- Create patient + active registration + ticket number + idempotency row.
+- Create patient + optional active registration + optional ticket number + idempotency row. A missing visit day stores the patient and the secret-code hash only.
 - Complete a past active visit + new active registration + ticket number + new secret-code hash + idempotency row.
+- Assign the first visit day + ticket number + idempotency row. The chart and the secret-code hash do not change.
 - Book a later visit + ticket number + visit reason + idempotency row. The current cupo stays `active`. The secret-code hash does not change.
 - Mark attended + version increment + idempotency row. Status stays `active`.
 - Move day + retire old ticket + assign new ticket + version increment + idempotency row.

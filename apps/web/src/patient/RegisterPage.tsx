@@ -144,7 +144,6 @@ export function RegisterPage() {
       ...personalErrors(personal, { requireCedula: !step.noCedula }),
       ...visitErrors(visit),
     };
-    if (!chosen) nextErrors.service_date = "Elija un día con lugares.";
     setFieldErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) {
       setError(null);
@@ -162,7 +161,7 @@ export function RegisterPage() {
         ...args,
         identifier_value: step.noCedula ? "" : args.identifier_value,
         identifier_complement: step.noCedula ? "" : args.identifier_complement,
-        service_date: chosen,
+        service_date: chosen || null,
         idempotency_key: crypto.randomUUID(),
       });
       const result = await callRpc<{
@@ -440,12 +439,19 @@ export function RegisterPage() {
             allergy_detail: "",
           }}
         >
-          <DayPicker days={days} value={chosen} onChange={setChosen} error={fieldErrors.service_date} />
+          <DayPicker
+            days={days}
+            value={chosen}
+            onChange={setChosen}
+            error={fieldErrors.service_date}
+            optional
+            legend="Día de visita (opcional)"
+          />
         </PersonalFields>
         <MedicalFields errors={fieldErrors} />
         <div className="form-actions">
           <button className="primary" type="submit" disabled={pending}>
-            {pending ? "Guardando…" : "Elegir este día"}
+            {pending ? "Guardando…" : "Guardar registro"}
           </button>
         </div>
       </form>

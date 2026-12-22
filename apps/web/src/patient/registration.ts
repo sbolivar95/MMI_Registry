@@ -7,9 +7,9 @@ export type RegistrationView = {
   identifier_value: string;
   identifier_complement: string;
   email: string | null;
-  service_date: string;
-  version: number;
-  registration_id: string;
+  service_date: string | null;
+  version: number | null;
+  registration_id: string | null;
   next_service_date?: string | null;
   next_registration_id?: string | null;
   next_version?: number | null;

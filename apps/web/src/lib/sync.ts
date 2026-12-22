@@ -117,7 +117,7 @@ async function rememberPrint(idempotencyKey: string, result: RegisterResult, arg
       first_surname: String(args.first_surname ?? ""),
       second_surname: String(args.second_surname ?? ""),
     }),
-    serviceDate: String(result.service_date ?? args.service_date ?? ""),
+    serviceDate: String(result.service_date ?? args.service_date ?? "") || "",
     cedula: String(args.identifier_value ?? "").trim()
       ? String(args.identifier_complement ? `${args.identifier_value}-${args.identifier_complement}` : args.identifier_value)
       : "Sin cédula",
@@ -174,7 +174,8 @@ async function applyOptimistic(name: QueuedRpcName, args: Record<string, unknown
   if (name === "register_patient") {
     const provisional = await nextProvisionalRef();
     const patientId = crypto.randomUUID();
-    const day = await db.days.where("service_date").equals(String(args.service_date)).first();
+    const serviceDate = args.service_date ? String(args.service_date) : "";
+    const day = serviceDate ? await db.days.where("service_date").equals(serviceDate).first() : undefined;
     await db.patients.put({
       id: patientId,
       given_names: String(args.given_names),
@@ -203,10 +204,31 @@ async function applyOptimistic(name: QueuedRpcName, args: Record<string, unknown
       local: true,
       localKey: idempotencyKey,
     });
+    if (serviceDate) {
+      await db.registrations.put({
+        id: crypto.randomUUID(),
+        patient_id: patientId,
+        service_day_id: day?.id ?? `local-${serviceDate}`,
+        status: "active",
+        ticket_number: null,
+        version: 1,
+        source: "admin_app",
+        visit_reason: "",
+        attended_at: null,
+        provisional_ref: provisional,
+        local: true,
+        localKey: idempotencyKey,
+      });
+    }
+  }
+  if (name === "assign_visit_day") {
+    const provisional = await nextProvisionalRef();
+    const serviceDate = String(args.service_date);
+    const day = await db.days.where("service_date").equals(serviceDate).first();
     await db.registrations.put({
       id: crypto.randomUUID(),
-      patient_id: patientId,
-      service_day_id: day?.id ?? `local-${args.service_date}`,
+      patient_id: String(args.patient_id),
+      service_day_id: day?.id ?? `local-${serviceDate}`,
       status: "active",
       ticket_number: null,
       version: 1,

@@ -221,6 +221,26 @@ describe("staff follow-up", () => {
     expect(submitMutation).not.toHaveBeenCalled();
   });
 
+  it("lets staff assign a day when the person has no cupo", async () => {
+    registrations.splice(0, registrations.length);
+    renderFile();
+    expect(await screen.findByText("Sin cupo actual.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: COPY.assignDay })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: COPY.bookFollowUp })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(formatCivilDate(later)) }));
+    fireEvent.click(screen.getByRole("button", { name: COPY.assignDay }));
+    await waitFor(() => {
+      expect(submitMutation).toHaveBeenCalledWith(
+        "assign_visit_day",
+        expect.objectContaining({
+          patient_id: "p1",
+          service_date: later,
+        }),
+      );
+    });
+    expect(await screen.findByText(COPY.assignDaySaved)).toBeInTheDocument();
+  });
+
   it("lets staff mark the current visit as attended", async () => {
     renderFile();
     fireEvent.click(await screen.findByRole("button", { name: COPY.markAttended }));

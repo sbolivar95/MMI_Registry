@@ -216,7 +216,6 @@ function Form() {
       ...personalErrors(personal, { requireCedula: !hideCedula }),
       ...visitErrors(visit),
     };
-    if (!chosen) nextErrors.service_date = "Elija un día con lugares.";
     setFieldErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) {
       setError(null);
@@ -234,7 +233,7 @@ function Form() {
         ...args,
         identifier_value: hideCedula ? "" : args.identifier_value,
         identifier_complement: hideCedula ? "" : args.identifier_complement,
-        service_date: chosen,
+        service_date: chosen || null,
         ...(await deviceFields()),
       });
       setMessage(
@@ -496,6 +495,8 @@ function Form() {
             onChange={setChosen}
             error={fieldErrors.service_date}
             allowOverCapacity
+            optional
+            legend="Día de visita (opcional)"
           />
         </PersonalFields>
         <MedicalFields errors={fieldErrors} personal={formDefaults} visit={visitDefaults} />

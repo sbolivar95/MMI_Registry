@@ -139,4 +139,20 @@ describe("patient lookup", () => {
     expect(await screen.findByRole("heading", { name: "Cambie su día" })).toBeInTheDocument();
     expect(screen.getByText(/Día actual: martes, 22 de diciembre de 2026/)).toBeInTheDocument();
   });
+
+  it("opens a stored registration that has no day yet", async () => {
+    callRpc.mockImplementation(async (name: string) => {
+      if (name === "find_registration") {
+        return { ...view, service_date: null, registration_id: null, version: null };
+      }
+      return {};
+    });
+    renderFlow();
+    fireEvent.change(screen.getByLabelText("Cédula de identidad"), { target: { value: "1234567" } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar mi registro" }));
+    expect(await screen.findByRole("heading", { name: "María López" })).toBeInTheDocument();
+    expect(screen.getByText("Sin cupo actual.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Elegir un día" })).toHaveAttribute("href", "/registro");
+    expect(screen.queryByRole("button", { name: "Cambiar el día" })).not.toBeInTheDocument();
+  });
 });

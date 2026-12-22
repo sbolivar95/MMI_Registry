@@ -37,6 +37,8 @@ function File() {
   const [followUpDay, setFollowUpDay] = useState("");
   const [followUpReason, setFollowUpReason] = useState("");
   const [changeDay, setChangeDay] = useState("");
+  const [assignDay, setAssignDay] = useState("");
+  const [assignDayError, setAssignDayError] = useState<string | undefined>();
   const [code, setCode] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,10 +119,11 @@ function File() {
   const canCancelFollowUp = Boolean(
     followUpVisit && canRegister && !followUpVisit.registration.local && !followUpVisit.registration.attended_at,
   );
+  const canAssignDay = Boolean(canRegister && !currentIsUpcoming && !followUpVisit);
   const minFollowUpDate = current
     ? addCivilDays(current.day.service_date > today ? current.day.service_date : today, 1)
     : addCivilDays(today, 1);
-  const summary = [followUpDayError, followUpReasonError, changeDayOpen ? null : error].filter(
+  const summary = [followUpDayError, followUpReasonError, assignDayError, changeDayOpen ? null : error].filter(
     (item): item is string => Boolean(item),
   );
 
@@ -202,6 +205,30 @@ function File() {
       setFollowUpReason("");
     } catch (caught) {
       setError(caught instanceof RpcError ? caught.message : "No se pudo guardar la cita.");
+    }
+  }
+
+  async function onAssignDay(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!patient) return;
+    if (!assignDay) {
+      setAssignDayError("Elija un día.");
+      setError(null);
+      return;
+    }
+    setAssignDayError(undefined);
+    setError(null);
+    setMessage(null);
+    try {
+      await submitMutation("assign_visit_day", {
+        patient_id: patient.id,
+        service_date: assignDay,
+        ...(await deviceFields()),
+      });
+      setMessage(COPY.assignDaySaved);
+      setAssignDay("");
+    } catch (caught) {
+      setError(caught instanceof RpcError ? caught.message : "No se pudo guardar el día.");
     }
   }
 
@@ -319,7 +346,7 @@ function File() {
             ) : null}
           </>
         ) : null}
-        {canBookFollowUp || canChangeDay || canCancelCurrent || canCancelFollowUp ? (
+        {canAssignDay || canBookFollowUp || canChangeDay || canCancelCurrent || canCancelFollowUp ? (
           <>
             <ErrorSummary messages={summary} />
             {message ? <Notice tone="info">{message}</Notice> : null}
@@ -370,6 +397,27 @@ function File() {
                 </button>
               ) : null}
             </div>
+            {canAssignDay ? (
+              <form className="file-action" onSubmit={(event) => void onAssignDay(event)} noValidate>
+                <h2>{COPY.assignDay}</h2>
+                <p className="muted">{COPY.assignDayHint}</p>
+                <DayPicker
+                  days={openDays}
+                  value={assignDay}
+                  onChange={(date) => {
+                    setAssignDay(date);
+                    setAssignDayError(undefined);
+                  }}
+                  error={assignDayError}
+                  name="assign_day"
+                  legend="Día de la visita"
+                  allowOverCapacity
+                />
+                <button className="primary" type="submit">
+                  {COPY.assignDay}
+                </button>
+              </form>
+            ) : null}
             {canBookFollowUp ? (
               <form className="file-action" onSubmit={(event) => void onBookFollowUp(event)} noValidate>
                 <h2>{COPY.bookFollowUp}</h2>

@@ -15,7 +15,14 @@ export const COPY = {
   staffCameBeforeYes: 'Sí, ya vino antes',
   staffCameBeforeNo: 'No, es la primera vez',
   usedMmiBefore: '¿Ha usado los servicios de MMI antes?',
-  returnChartHint: 'Estos datos ya están guardados. Solo elija el día.',
+  returnChartHint: 'Estos datos ya están guardados. Puede elegir el día ahora o dejarlo para después.',
+  noDayYet: 'Todavía no hay día',
+  noCurrentCupo: 'Sin cupo actual',
+  dayOptionalHint: 'Puede guardar el registro y asignar el día después.',
+  assignDay: 'Asignar día',
+  assignDayHint: 'Esta persona todavía no tiene un día. Elija un día abierto.',
+  assignDaySaved: 'El día quedó guardado.',
+  chooseDay: 'Elegir un día',
   nextVisit: 'Siguiente cita',
   visitSheet: 'Visita',
   bookFollowUp: 'Agendar siguiente cita',
@@ -76,6 +83,7 @@ export function whatsappShareUrl(message: string, phone?: string | null): string
 
 export const ACTION_LABELS: Record<string, string> = {
   register_patient: 'Registrar paciente',
+  assign_visit_day: 'Asignar día',
   book_follow_up: 'Agendar siguiente cita',
   mark_attended: 'Ya fue atendido',
   staff_change_registration_day: 'Cambiar el día',

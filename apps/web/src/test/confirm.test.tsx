@@ -36,4 +36,28 @@ describe("patient confirmation", () => {
     expect(screen.getByRole("button", { name: "Guardar código" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Imprimir esta página" })).not.toBeInTheDocument();
   });
+
+  it("shows the code when no day was chosen", () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/confirmacion",
+            state: {
+              secret_code: "482193",
+              given_names: "María",
+            },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/confirmacion" element={<ConfirmPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { name: "María, su registro está listo" })).toBeInTheDocument();
+    expect(screen.getByText(COPY.noDayYet)).toBeInTheDocument();
+    expect(screen.queryByText("Lo esperamos el")).not.toBeInTheDocument();
+    expect(screen.getByText("482-193")).toBeInTheDocument();
+  });
 });

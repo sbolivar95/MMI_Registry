@@ -98,7 +98,8 @@ describe("staff register", () => {
     expect(screen.getByLabelText("Cédula de identidad")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(COPY.staffNoCedula));
     expect(screen.queryByLabelText("Cédula de identidad")).not.toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Elija el día" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Día de visita (opcional)" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: COPY.noDayYet })).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Buscar cédula" })).not.toBeInTheDocument();
   });
@@ -269,8 +270,8 @@ describe("staff register", () => {
   it("keeps the day picker as radios, not a dropdown", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: COPY.staffCameBeforeNo }));
-    const group = await screen.findByRole("group", { name: "Elija el día" });
+    const group = await screen.findByRole("group", { name: "Día de visita (opcional)" });
     expect(within(group).queryByRole("combobox")).not.toBeInTheDocument();
-    expect(within(group).getByRole("radio")).toBeInTheDocument();
+    expect(within(group).getAllByRole("radio").length).toBeGreaterThan(1);
   });
 });

@@ -4,8 +4,8 @@ MMI Registry is a lightweight patient registry for one hospital in Bolivia. It r
 
 Version 1 does four things:
 
-- A patient with internet opens the site, registers, and picks an open day.
-- Staff can register a patient as well.
+- A patient with internet opens the site and registers. A visit day is optional and can be given later.
+- Staff can register a patient as well, with or without a visit day.
 - Staff search for the patient at the hospital and print a one-page sheet.
 - Each admin laptop, phone, and tablet keeps a downloaded copy and can keep working with no network. Saved Supabase calls go to the database when that device is online again.
 

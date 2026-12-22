@@ -73,6 +73,7 @@ describe("registry rules", () => {
     expect(COPY.updateCupo).toBe("Actualizar");
     expect(snapshotMiss("11 de diciembre, 09:40")).toContain("11 de diciembre, 09:40");
     expect(ACTION_LABELS.register_patient).toBe("Registrar paciente");
+    expect(ACTION_LABELS.assign_visit_day).toBe("Asignar día");
     expect(ACTION_LABELS.book_follow_up).toBe("Agendar siguiente cita");
     expect(ACTION_LABELS.mark_attended).toBe("Ya fue atendido");
     expect(ACTION_LABELS.staff_change_registration_day).toBe("Cambiar el día");

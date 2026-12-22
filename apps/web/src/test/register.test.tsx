@@ -86,19 +86,20 @@ describe("patient register", () => {
     expect(screen.queryByText(/agudeza|informe quirúrgico|IOP/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Cédula de identidad")).toHaveAttribute("readonly");
 
-    fireEvent.click(screen.getByRole("button", { name: "Elegir este día" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar registro" }));
     expect(screen.getAllByText("Escriba los nombres.").length).toBeGreaterThan(1);
     expect(screen.getByText("Revise estos datos:")).toBeInTheDocument();
     expect(screen.getAllByText("Indique si presenta alguna discapacidad.").length).toBeGreaterThan(1);
-    expect(screen.getAllByText("Elija un día con lugares.").length).toBeGreaterThan(1);
+    expect(screen.queryByText("Elija un día con lugares.")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: COPY.noDayYet })).toBeInTheDocument();
 
     fillPersonal();
     expect(screen.getByText(/Edad: \d+ años/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Elegir este día" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar registro" }));
     expect(screen.getAllByText("Marque al menos un problema principal.").length).toBeGreaterThan(1);
 
     screen.getByRole("checkbox", { name: "Otro" }).click();
-    fireEvent.click(screen.getByRole("button", { name: "Elegir este día" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar registro" }));
     expect(screen.getAllByText("Escriba el otro antecedente.").length).toBeGreaterThan(1);
   });
 

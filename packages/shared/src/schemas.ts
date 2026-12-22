@@ -24,11 +24,16 @@ export const listOpenDaysArgs = z.object({}).strict();
 
 export const listPatientsArgs = z.object({}).strict();
 
+const optionalServiceDate = z
+  .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(""), z.null()])
+  .optional()
+  .transform((value) => (value ? value : null));
+
 export const registerSelfArgs = z
   .object({
     ...identityMaybeCedula,
     ...chartFieldSchemas,
-    service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    service_date: optionalServiceDate,
     idempotency_key: z.string().uuid(),
   })
   .strict()
@@ -58,7 +63,7 @@ export const registerPatientArgs = z
   .object({
     ...identityMaybeCedula,
     ...chartFieldSchemas,
-    service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    service_date: optionalServiceDate,
     ...deviceFields,
   })
   .strict()
@@ -94,6 +99,12 @@ export const bookReturnVisitArgs = z
       ctx.addIssue({ code: "custom", message: "Escriba el nombre completo y la fecha de nacimiento." });
     }
   });
+
+export const assignVisitDayArgs = z.object({
+  patient_id: z.string().uuid(),
+  service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  ...deviceFields,
+});
 
 export const bookFollowUpArgs = z.object({
   patient_id: z.string().uuid(),
@@ -159,6 +170,7 @@ export const rpcSchemas = {
   lookup_registration: lookupRegistrationArgs,
   change_registration_day: changeRegistrationDayArgs,
   register_patient: registerPatientArgs,
+  assign_visit_day: assignVisitDayArgs,
   book_follow_up: bookFollowUpArgs,
   mark_attended: markAttendedArgs,
   staff_change_registration_day: staffChangeRegistrationDayArgs,
@@ -174,6 +186,7 @@ export type RpcName = keyof typeof rpcSchemas;
 
 export const QUEUED_RPCS = [
   "register_patient",
+  "assign_visit_day",
   "book_follow_up",
   "mark_attended",
   "staff_change_registration_day",

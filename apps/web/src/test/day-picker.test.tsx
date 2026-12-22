@@ -20,4 +20,10 @@ describe("DayPicker", () => {
     expect(screen.getByText("Cupo en línea completo.")).toBeInTheDocument();
     expect(screen.getByText("Quedan 4 lugares.")).toBeInTheDocument();
   });
+
+  it("lets the desk leave the visit day for later", () => {
+    render(<DayPicker days={[openDay]} value="" onChange={() => undefined} optional />);
+    expect(screen.getByRole("radio", { name: "Todavía no hay día" })).toBeChecked();
+    expect(screen.getByText("Puede guardar el registro y asignar el día después.")).toBeInTheDocument();
+  });
 });

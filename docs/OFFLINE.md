@@ -2,7 +2,7 @@
 
 Patients need internet. This document is about admin devices only. The tools are in [ARCHITECTURE.md](ARCHITECTURE.md). The rows they mirror are in [DATA_MODEL.md](DATA_MODEL.md).
 
-An admin device that has been online once can search, register, book the next visit, edit days and capacity, and print with no network. It does that from a downloaded snapshot plus a queue of Supabase function calls. It does not merge databases with other devices. When the network returns, it refreshes the Auth session, sends the saved calls in order, then replaces the snapshot.
+An admin device that has been online once can search, register, assign a day, book the next visit, edit days and capacity, and print with no network. It does that from a downloaded snapshot plus a queue of Supabase function calls. It does not merge databases with other devices. When the network returns, it refreshes the Auth session, sends the saved calls in order, then replaces the snapshot.
 
 ## What is downloaded
 

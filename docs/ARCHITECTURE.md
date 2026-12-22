@@ -99,7 +99,8 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 | `list_open_days` | Patient site, anon | No |
 | `download_snapshot` | Staff | No. This is the download |
 | `list_patients` | Staff, `patients.search` or `patients.register`. Lookup table of every stored person | No |
-| `register_patient` | Staff, `patients.register` | Yes |
+| `register_patient` | Staff, `patients.register`. Visit day optional. A missing day stores the patient and issues the secret code, with no cupo | Yes |
+| `assign_visit_day` | Staff, `patients.register`. First upcoming day for a person with no cupo today or later. Open cupo day. Does not rewrite the chart or rotate the code | Yes |
 | `book_follow_up` | Staff, `patients.register`. Next visit on any future day after the current cupo, with a written reason, even before that visit day. Creates a closed `service_days` row when that date was never opened. Does not rewrite the chart or rotate the code | Yes |
 | `mark_attended` | Staff, `patients.register`. Marks the current cupo as seen, even before that service day. Does not cancel or complete the cupo | Yes |
 | `staff_change_registration_day` | Staff, `patients.register`. Moves the first upcoming appointment onto another open cupo day, without the secret code | Yes |
@@ -112,11 +113,11 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 | `grant_permission` | Super admin | No. User administration is online only |
 | `revoke_permission` | Super admin | No |
 | `list_staff` | Super admin | No |
-| `register_self` | Patient site, anon. New people only. A cédula that already exists is refused | No |
+| `register_self` | Patient site, anon. New people only. A cédula that already exists is refused. Visit day optional | No |
 | `identify_patient` | Patient site, anon. Looks up a cédula before the form | No |
 | `identify_patient_by_name` | Patient site, anon. Exact name and birth date, `none` rows only | No |
 | `book_return_visit` | Patient site, anon. New cupo for a known person. Does not rewrite the chart | No |
-| `find_registration` | Patient site, anon | No |
+| `find_registration` | Patient site, anon. Opens a stored person with no upcoming cupo yet, as well as a current visit | No |
 | `lookup_registration` | Patient site, anon. Checks the secret code before a day change | No |
 | `change_registration_day` | Patient site, anon. Refuses a day that is already before today | No |
 
@@ -146,7 +147,7 @@ Display dates and the snapshot freshness time in `America/La_Paz` with Spanish c
 - If the refresh fails, the queue stays on the device until that staff user signs in again. Do not replay the queue with the anon key.
 - Signing out clears the Supabase session. It also clears the local snapshot and the queue only after the queue is empty, or after the user confirms in a dialog (with a required checkbox) that pending calls will be discarded. Discarding pending calls does not delete rows already in Supabase.
 
-Patient flows have no Supabase Auth user. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person stored without a cédula, only when the complete name and birth date hit exactly one row. `book_return_visit` takes a new cupo for that person after the old day has passed and leaves the chart as it is. The public site cannot book a second place while any cupo for today or later exists. `lookup_registration` and `change_registration_day` also receive the secret code. The function compares the code to a hash and rate-limits attempts. A wrong code does not change the day. When a later cupo exists, `change_registration_day` moves that later row.
+Patient flows have no Supabase Auth user. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person stored without a cédula, only when the complete name and birth date hit exactly one row. `book_return_visit` takes a new cupo for that person after the old day has passed, or when no day has been given yet, and leaves the chart as it is. The public site cannot book a second place while any cupo for today or later exists. `lookup_registration` and `change_registration_day` also receive the secret code. The function compares the code to a hash and rate-limits attempts. A wrong code does not change the day. When a later cupo exists, `change_registration_day` moves that later row.
 
 ## Writes
 
