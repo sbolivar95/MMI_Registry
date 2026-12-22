@@ -1,9 +1,11 @@
-import { COPY, addCivilDays, todayInLaPaz } from "@mmi/shared";
+import { COPY, addCivilDays, snapshotMiss, todayInLaPaz } from "@mmi/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PatientFilePage } from "../admin/PatientFilePage";
-import { formatCivilDate } from "../lib/format";
+import { db } from "../lib/db";
+import { formatCivilDate, formatSnapshotTime } from "../lib/format";
+import { refreshSnapshot } from "../lib/sync";
 
 const today = todayInLaPaz();
 const later = addCivilDays(today, 1);
@@ -174,6 +176,8 @@ function renderFile() {
 describe("staff follow-up", () => {
   beforeEach(() => {
     submitMutation.mockClear();
+    vi.mocked(refreshSnapshot).mockClear();
+    vi.mocked(db.patients.get).mockResolvedValue(patient);
     registrations.splice(0, registrations.length, todayRegistration);
     Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   });
@@ -227,6 +231,7 @@ describe("staff follow-up", () => {
     expect(await screen.findByText("Sin cupo actual.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: COPY.assignDay })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: COPY.bookFollowUp })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: COPY.openDays }));
     fireEvent.click(screen.getByRole("radio", { name: new RegExp(formatCivilDate(later)) }));
     fireEvent.click(screen.getByRole("button", { name: COPY.assignDay }));
     await waitFor(() => {
@@ -390,5 +395,19 @@ describe("staff follow-up", () => {
         }),
       );
     });
+  });
+
+  it("downloads a fresh snapshot when the opened patient is not in the copy", async () => {
+    vi.mocked(db.patients.get).mockResolvedValueOnce(undefined).mockResolvedValueOnce(patient);
+    renderFile();
+    await waitFor(() => expect(refreshSnapshot).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("heading", { name: "María López" })).toBeInTheDocument();
+  });
+
+  it("keeps the copy miss sentence when the patient is still absent after a refresh", async () => {
+    vi.mocked(db.patients.get).mockResolvedValue(undefined);
+    renderFile();
+    expect(await screen.findByText(snapshotMiss(formatSnapshotTime(snapshot.downloadedAt)))).toBeInTheDocument();
+    expect(refreshSnapshot).toHaveBeenCalledTimes(1);
   });
 });

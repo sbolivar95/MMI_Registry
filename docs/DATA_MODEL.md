@@ -38,7 +38,7 @@ The clear code is six digits, shown in two groups of three, for example `482-193
 
 | Key | Allows |
 | --- | --- |
-| `days.manage` | Open a day, close a day, correct the date metadata the product already allows |
+| `days.manage` | Create an event, open a day, close a day |
 | `capacity.manage` | Raise or lower a day's online self-registration cupo inside the rule in [PRODUCT.md](PRODUCT.md) |
 | `patients.register` | Create a registration at the desk, assign a first visit day, book the next visit, cancel one, issue a new secret code, and list stored patients for lookup |
 | `patients.search` | Find a stored patient by cédula or name and open the record without the secret code |
@@ -136,11 +136,33 @@ Sessions and refresh tokens belong to Supabase Auth. This schema does not copy t
 
 Unique on `(identifier_type, identifier_value, identifier_complement)`.
 
+### `events`
+
+| Column | Notes |
+| --- | --- |
+| `id` | uuid primary key |
+| `name` | not null. Shown to staff, for example `MMI 2027` |
+| `start_date` | not null |
+| `end_date` | not null, on or after `start_date` |
+| `registration_end_date` | not null, inside the event range. Last marked registration date. Last civil date the public site may book |
+| `registration_dates` | `date[]`, at least one date, each inside the event range. The days people may register. Visit days are opened for those dates |
+| `default_capacity` | integer, not null, at least 1. Copied onto each generated day |
+| `created_by` | references `staff_profiles` |
+| `created_at` | not null |
+| `updated_at` | not null |
+
+Two events may not overlap in date range. List codes restart at `A-001` for each event.
+
+### `event_list_numbers`
+
+Insert-only so a list number is never issued twice in the same event letter. Primary key `(event_id, list_letter, list_number)`.
+
 ### `service_days`
 
 | Column | Notes |
 | --- | --- |
 | `id` | uuid primary key |
+| `event_id` | references `events`. Required for a new day |
 | `service_date` | unique, not null |
 | `capacity` | integer, not null, check `capacity >= 0` |
 | `status` | `open` or `closed` |
@@ -160,7 +182,10 @@ A patient may have one upcoming `active` row and one later `active` row at the s
 | `patient_id` | not null |
 | `service_day_id` | not null |
 | `status` | `active`, `cancelled`, or `completed` |
-| `ticket_number` | integer, null only before the server accepts the row. Unique per `service_day_id` when not null. Never reused, including after cancel or after a move to another day. Stored for that accounting. Screens and printed sheets do not show it, because attention is first come, first served |
+| `event_id` | references `events`. Copied from the visit day so lists stay with that campaign |
+| `ticket_number` | integer, null only before the server accepts the row. Unique per `service_day_id` when not null. Never reused. Not shown on screens |
+| `list_letter` | `A`–`Z`. The marked registration day of the event when this row was created |
+| `list_number` | integer. Sequence inside that letter for this event. Shown with the letter as `A-001` |
 | `visit_reason` | not null, default `''`. Staff write this when they book the next visit. Empty on the first cupo. Not a chart field and not a doctor exam |
 | `attended_at` | null until staff mark `Ya fue atendido` on the current cupo. May be set before that service day. Does not change `status` and does not free a place. After it is set, staff cannot move or cancel that row |
 | `version` | integer, not null, starts at 1. Increment on day change, on cancel, and when staff mark attended |

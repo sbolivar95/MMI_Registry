@@ -30,6 +30,7 @@ describe("patient confirmation", () => {
     expect(screen.getByText(/martes, 15 de diciembre de 2026/)).toBeInTheDocument();
     expect(screen.getByText("482-193")).toBeInTheDocument();
     expect(screen.queryByText(/Número/)).not.toBeInTheDocument();
+    expect(screen.queryByText("A-001")).not.toBeInTheDocument();
     expect(screen.getByText(COPY.takePhoto)).toBeInTheDocument();
     expect(screen.queryByText(/copia/)).not.toBeInTheDocument();
     expect(screen.getByText(COPY.keepCode)).toBeInTheDocument();
@@ -58,6 +59,30 @@ describe("patient confirmation", () => {
     expect(screen.getByRole("heading", { name: "María, su registro está listo" })).toBeInTheDocument();
     expect(screen.getByText(COPY.noDayYet)).toBeInTheDocument();
     expect(screen.queryByText("Lo esperamos el")).not.toBeInTheDocument();
+    expect(screen.getByText("482-193")).toBeInTheDocument();
+  });
+
+  it("shows the event list code above the secret code", () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/confirmacion",
+            state: {
+              service_date: "2026-12-15",
+              secret_code: "482193",
+              list_code: "A-001",
+              given_names: "María",
+            },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/confirmacion" element={<ConfirmPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("A-001")).toBeInTheDocument();
     expect(screen.getByText("482-193")).toBeInTheDocument();
   });
 });

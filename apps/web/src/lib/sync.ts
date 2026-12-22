@@ -1,4 +1,4 @@
-import { nextReplayStep, rpcSchemas, storedIntake, type QueuedRpcName, type StoredIntake } from "@mmi/shared";
+import { formatListCode, nextReplayStep, rpcSchemas, storedIntake, todayInLaPaz, type QueuedRpcName, type StoredIntake } from "@mmi/shared";
 import { db, ensureDevice, nextProvisionalRef, type PrintOnce, type StaffProfile } from "./db";
 import { fullName } from "./format";
 import { callRpc, RpcError } from "./rpc";
@@ -7,8 +7,18 @@ import { requireClient } from "./supabase";
 export type SnapshotPayload = {
   server_time: string;
   profile: StaffProfile;
+  events?: {
+    id: string;
+    name: string;
+    start_date: string;
+    end_date: string;
+    registration_end_date: string;
+    registration_dates: string[];
+    default_capacity: number;
+  }[];
   service_days: {
     id: string;
+    event_id?: string | null;
     service_date: string;
     capacity: number;
     status: "open" | "closed";
@@ -16,9 +26,13 @@ export type SnapshotPayload = {
   registrations: {
     id: string;
     patient_id: string;
-    service_day_id: string;
+    service_day_id: string | null;
+    event_id?: string | null;
     status: "active" | "cancelled" | "completed";
     ticket_number: number | null;
+    list_letter?: string | null;
+    list_number?: number | null;
+    list_code?: string | null;
     version: number;
     source: string;
     visit_reason?: string;
@@ -42,6 +56,9 @@ type RegisterResult = {
   registration_id: string;
   service_date: string;
   ticket_number: number;
+  list_letter?: string | null;
+  list_number?: number | null;
+  list_code?: string | null;
   version: number;
   secret_code?: string | null;
 };
@@ -57,15 +74,32 @@ export async function deviceFields(idempotencyKey = crypto.randomUUID()) {
 
 export async function replaceSnapshot(payload: SnapshotPayload) {
   const meta = await ensureDevice();
-  const [localDays, localPatients, localRegistrations] = await Promise.all([
+  const [localEvents, localDays, localPatients, localRegistrations] = await Promise.all([
+    db.events.filter((row) => row.local).toArray(),
     db.days.filter((row) => row.local).toArray(),
     db.patients.filter((row) => row.local).toArray(),
     db.registrations.filter((row) => row.local).toArray(),
   ]);
-  await db.transaction("rw", db.meta, db.days, db.patients, db.registrations, async () => {
+  await db.transaction("rw", db.meta, db.events, db.days, db.patients, db.registrations, async () => {
+    await db.events.clear();
     await db.days.clear();
     await db.patients.clear();
     await db.registrations.clear();
+    await db.events.bulkPut([
+      ...(payload.events ?? []).map((event) => ({
+        ...event,
+        registration_dates:
+          event.registration_dates && event.registration_dates.length > 0
+            ? event.registration_dates
+            : payload.service_days
+                .filter((day) => day.event_id === event.id)
+                .map((day) => day.service_date)
+                .sort(),
+        local: false,
+        localKey: null,
+      })),
+      ...localEvents,
+    ]);
     await db.days.bulkPut([
       ...payload.service_days.map((day) => ({ ...day, local: false, localKey: null })),
       ...localDays,
@@ -100,6 +134,7 @@ async function dropLocal(idempotencyKey: string) {
   await db.patients.where("localKey").equals(idempotencyKey).delete();
   await db.registrations.where("localKey").equals(idempotencyKey).delete();
   await db.days.where("localKey").equals(idempotencyKey).delete();
+  await db.events.where("localKey").equals(idempotencyKey).delete();
 }
 
 function pokeDesk() {
@@ -112,6 +147,7 @@ async function rememberPrint(idempotencyKey: string, result: RegisterResult, arg
     idempotencyKey,
     secretCode: result.secret_code,
     ticketNumber: result.ticket_number,
+    listCode: result.list_code ?? formatListCode(result.list_letter, result.list_number),
     patientName: fullName({
       given_names: String(args.given_names ?? ""),
       first_surname: String(args.first_surname ?? ""),
@@ -147,6 +183,37 @@ async function rememberSharedCode(idempotencyKey: string, result: RegisterResult
 }
 
 async function applyOptimistic(name: QueuedRpcName, args: Record<string, unknown>, idempotencyKey: string) {
+  if (name === "create_event") {
+    const id = crypto.randomUUID();
+    const start = String(args.start_date);
+    const end = String(args.end_date);
+    const dates = Array.isArray(args.registration_dates)
+      ? args.registration_dates.map(String).filter(Boolean).sort()
+      : [];
+    const capacity = Number(args.default_capacity);
+    const today = todayInLaPaz();
+    await db.events.put({
+      id,
+      name: String(args.name),
+      start_date: start,
+      end_date: end,
+      registration_end_date: dates[dates.length - 1] ?? end,
+      registration_dates: dates,
+      default_capacity: capacity,
+      local: true,
+      localKey: idempotencyKey,
+    });
+    const localDays = dates.map((serviceDate) => ({
+      id: crypto.randomUUID(),
+      event_id: id,
+      service_date: serviceDate,
+      capacity,
+      status: serviceDate < today ? ("closed" as const) : ("open" as const),
+      local: true,
+      localKey: idempotencyKey,
+    }));
+    if (localDays.length) await db.days.bulkPut(localDays);
+  }
   if (name === "open_service_day") {
     const serviceDate = String(args.service_date);
     const existing = await db.days.where("service_date").equals(serviceDate).first();

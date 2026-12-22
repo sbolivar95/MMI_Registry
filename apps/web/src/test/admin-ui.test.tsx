@@ -1,4 +1,4 @@
-import { addCivilDays, can, COPY, freshnessLabel, snapshotMiss, todayInLaPaz } from "@mmi/shared";
+import { addCivilDays, can, COPY, eventMarkedCount, freshnessLabel, snapshotMiss, todayInLaPaz } from "@mmi/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,6 +50,8 @@ const registration = {
   source: "staff",
   visit_reason: "",
   attended_at: null as string | null,
+  list_letter: undefined as string | undefined,
+  list_number: undefined as number | undefined,
   provisional_ref: "ABCD-1",
   local: true,
   localKey: "k1",
@@ -120,6 +122,7 @@ vi.mock("../lib/db", () => ({
     patients: { toArray: vi.fn(async () => [patient]) },
     registrations: { toArray: async () => registrations },
     days: { toArray: async () => days },
+    events: { toArray: async () => [] },
     delete: vi.fn(),
   },
 }));
@@ -162,6 +165,23 @@ describe("staff desk", () => {
     fireEvent.change(screen.getByLabelText("Cédula o nombre"), { target: { value: "López" } });
     expect(screen.getByText("María López")).toBeInTheDocument();
     expect(screen.getByText("provisional")).toBeInTheDocument();
+  });
+
+  it("finds a registered patient by list code", async () => {
+    registration.list_letter = "A";
+    registration.list_number = 4;
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("María López")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Cédula o nombre"), { target: { value: "A-004" } });
+    expect(screen.getByText("María López")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Cédula o nombre"), { target: { value: "B-001" } });
+    expect(screen.queryByText("María López")).not.toBeInTheDocument();
+    registration.list_letter = undefined;
+    registration.list_number = undefined;
   });
 
   it("keeps a follow-up on the same search row", async () => {
@@ -366,37 +386,48 @@ describe("staff desk", () => {
         <AdminHome />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("link", { name: "Días" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: COPY.eventsNav })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Permisos" })).toBeInTheDocument();
   });
 
-  it("lets a super admin open a day without stored keys", async () => {
+  it("lets a super admin create an event without stored keys", async () => {
     snapshot.profile.is_super_admin = true;
     snapshot.profile.permissions = [];
     render(
-      <MemoryRouter initialEntries={["/admin/dias"]}>
+      <MemoryRouter initialEntries={["/admin/eventos"]}>
         <DaysPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("button", { name: "Abrir día" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Fecha")).toHaveAttribute("min", today);
-    expect(screen.getByText(COPY.onlineCupoHint)).toBeInTheDocument();
-    const table = screen.getByRole("table");
-    expect(within(table).getByRole("button", { name: COPY.updateCupo })).toBeInTheDocument();
-    expect(within(table).getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
-    expect(within(table).getByRole("button", { name: COPY.updateCupo }).closest("form")).toBe(
-      within(table).getByRole("button", { name: "Cerrar" }).closest("form"),
-    );
+    expect(await screen.findByRole("button", { name: COPY.createEvent })).toBeInTheDocument();
+    expect(screen.getByLabelText(COPY.eventStart)).toHaveAttribute("min", today);
+    expect(screen.getByText(COPY.eventHint)).toBeInTheDocument();
+    expect(screen.queryByText("Días de atención")).not.toBeInTheDocument();
+    expect(screen.getByText(COPY.eventPickRange)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(COPY.eventStart), { target: { value: today } });
+    fireEvent.change(screen.getByLabelText(COPY.eventEnd), { target: { value: later } });
+    expect(screen.getByLabelText(formatCivilDate(today))).toBeInTheDocument();
+    expect(screen.getByLabelText(formatCivilDate(later))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: COPY.eventMarkAll })).toBeInTheDocument();
+    for (const weekday of COPY.eventWeekdaysShort) {
+      expect(screen.getAllByText(weekday).length).toBeGreaterThan(0);
+    }
+    expect(screen.getByText(eventMarkedCount(0, 2))).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(formatCivilDate(today)));
+    expect(screen.getByLabelText(formatCivilDate(today))).toBeChecked();
+    expect(screen.getByLabelText(formatCivilDate(later))).not.toBeChecked();
+    expect(screen.getByLabelText(formatCivilDate(later))).toHaveAccessibleName(formatCivilDate(later));
+    expect(screen.getByText(eventMarkedCount(1, 2))).toBeInTheDocument();
+    expect(screen.getByText("A")).toBeInTheDocument();
   });
 
   it("blocks Días on a direct URL without the keys", async () => {
     render(
-      <MemoryRouter initialEntries={["/admin/dias"]}>
+      <MemoryRouter initialEntries={["/admin/eventos"]}>
         <DaysPage />
       </MemoryRouter>,
     );
     expect(await screen.findByRole("heading", { name: COPY.forbidden })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Abrir día" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: COPY.createEvent })).not.toBeInTheDocument();
   });
 
   it("hides Días when ordinary staff lack days.manage", async () => {
@@ -408,7 +439,7 @@ describe("staff desk", () => {
     await waitFor(() => {
       expect(screen.getByRole("link", { name: "Buscar" })).toBeInTheDocument();
     });
-    expect(screen.queryByRole("link", { name: "Días" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: COPY.eventsNav })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Registrar" })).not.toBeInTheDocument();
   });
 

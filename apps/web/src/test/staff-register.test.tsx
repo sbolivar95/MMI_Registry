@@ -99,7 +99,9 @@ describe("staff register", () => {
     fireEvent.click(screen.getByLabelText(COPY.staffNoCedula));
     expect(screen.queryByLabelText("Cédula de identidad")).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Día de visita (opcional)" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: COPY.noDayYet })).toBeInTheDocument();
+    expect(screen.getByText(COPY.noDayYet)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: COPY.openDays })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: COPY.noDayYet })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Buscar cédula" })).not.toBeInTheDocument();
   });
@@ -252,6 +254,7 @@ describe("staff register", () => {
     expect(await screen.findByDisplayValue("María")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Calle 1")).toBeInTheDocument();
     expect(screen.getByText(COPY.returnChartHint)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: COPY.openDays }));
     const day = await screen.findByRole("radio", { name: /22 de diciembre/ });
     fireEvent.click(day);
     fireEvent.click(screen.getByRole("button", { name: "Guardar registro" }));
@@ -267,11 +270,14 @@ describe("staff register", () => {
     });
   });
 
-  it("keeps the day picker as radios, not a dropdown", async () => {
+  it("opens the day list in a dialog, not a dropdown", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: COPY.staffCameBeforeNo }));
     const group = await screen.findByRole("group", { name: "Día de visita (opcional)" });
     expect(within(group).queryByRole("combobox")).not.toBeInTheDocument();
-    expect(within(group).getAllByRole("radio").length).toBeGreaterThan(1);
+    expect(within(group).queryByRole("radio")).not.toBeInTheDocument();
+    fireEvent.click(within(group).getByRole("button", { name: COPY.openDays }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
   });
 });

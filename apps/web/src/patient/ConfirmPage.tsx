@@ -9,6 +9,7 @@ import { saveWelcomeCard } from "./saveCodeCard";
 type Confirmation = {
   service_date?: string;
   secret_code?: string | null;
+  list_code?: string | null;
   given_names?: string;
 };
 
@@ -25,6 +26,7 @@ export function ConfirmPage() {
 
   const name = state.given_names?.trim();
   const day = state.service_date ? formatCivilDate(state.service_date) : "";
+  const listCode = state.list_code?.trim() ?? "";
   const code = formatSecretCode(normalizeSecretCode(state.secret_code));
 
   async function onSave() {
@@ -33,8 +35,8 @@ export function ConfirmPage() {
       await saveWelcomeCard({
         kicker: day ? "Lo esperamos el" : COPY.noDayYet,
         day,
-        code,
-        notes: [COPY.takePhoto, COPY.staffWillSearch, COPY.keepCode],
+        code: listCode || code,
+        notes: [listCode ? `Para cambiar el día: ${code}` : COPY.takePhoto, COPY.staffWillSearch, COPY.keepCode],
       });
     } catch {
       setSaveError("No se pudo guardar el código. Tome una foto de la pantalla.");
@@ -57,6 +59,7 @@ export function ConfirmPage() {
         ) : (
           <p className="welcome-kicker">{COPY.noDayYet}</p>
         )}
+        {listCode ? <p className="secret">{listCode}</p> : null}
         <p className="secret">{code}</p>
         <p>{COPY.takePhoto}</p>
         <p>{COPY.staffWillSearch}</p>

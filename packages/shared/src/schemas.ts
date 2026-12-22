@@ -137,6 +137,31 @@ export const reissueSecretCodeArgs = z.object({
   ...deviceFields,
 });
 
+export const createEventArgs = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    registration_dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1),
+    default_capacity: z.number().int().positive(),
+    ...deviceFields,
+  })
+  .superRefine((value, ctx) => {
+    if (value.end_date < value.start_date) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La fecha de fin debe ser posterior al inicio." });
+    }
+    const unique = new Set(value.registration_dates);
+    if (unique.size !== value.registration_dates.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Hay un día de registro repetido." });
+    }
+    for (const day of value.registration_dates) {
+      if (day < value.start_date || day > value.end_date) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Los días de registro deben quedar dentro del evento." });
+        break;
+      }
+    }
+  });
+
 export const openServiceDayArgs = z.object({
   service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   capacity: z.number().int().positive(),
@@ -176,6 +201,7 @@ export const rpcSchemas = {
   staff_change_registration_day: staffChangeRegistrationDayArgs,
   cancel_registration: cancelRegistrationArgs,
   reissue_secret_code: reissueSecretCodeArgs,
+  create_event: createEventArgs,
   open_service_day: openServiceDayArgs,
   close_service_day: closeServiceDayArgs,
   set_capacity: setCapacityArgs,
@@ -192,6 +218,7 @@ export const QUEUED_RPCS = [
   "staff_change_registration_day",
   "cancel_registration",
   "reissue_secret_code",
+  "create_event",
   "open_service_day",
   "close_service_day",
   "set_capacity",

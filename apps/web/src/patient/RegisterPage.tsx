@@ -168,6 +168,7 @@ export function RegisterPage() {
         service_date: string;
         ticket_number: number;
         secret_code?: string;
+        list_code?: string | null;
       }>("register_self", payload);
       navigate("/confirmacion", {
         state: { ...result, given_names: personal.given_names },
@@ -204,6 +205,7 @@ export function RegisterPage() {
         service_date: string;
         ticket_number: number;
         secret_code?: string;
+        list_code?: string | null;
       }>("book_return_visit", payload);
       navigate("/confirmacion", {
         state: { ...result, given_names: step.view.given_names },

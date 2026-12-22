@@ -16,7 +16,8 @@ export const COPY = {
   staffCameBeforeNo: 'No, es la primera vez',
   usedMmiBefore: '¿Ha usado los servicios de MMI antes?',
   returnChartHint: 'Estos datos ya están guardados. Puede elegir el día ahora o dejarlo para después.',
-  noDayYet: 'Todavía no hay día',
+  noDayYet: 'Sin día',
+  openDays: 'Abrir días',
   noCurrentCupo: 'Sin cupo actual',
   dayOptionalHint: 'Puede guardar el registro y asignar el día después.',
   assignDay: 'Asignar día',
@@ -42,6 +43,26 @@ export const COPY = {
   openDayHint: 'Elija un día de hoy en adelante. Si el día ya está en la lista como cerrado, ábralo desde la tabla.',
   onlineCupoHint: 'Este cupo limita cuántas personas se registran en línea. El personal puede registrar más.',
   updateCupo: 'Actualizar',
+  eventsNav: 'Eventos',
+  eventsTitle: 'Eventos y cupos',
+  createEvent: 'Crear evento',
+  eventName: 'Nombre del evento',
+  eventStart: 'Fecha de inicio',
+  eventEnd: 'Fecha de fin',
+  eventRegistrationDays: 'Días de registro',
+  eventDefaultCupo: 'Cupos por día',
+  eventHint:
+    'El evento va del inicio al fin. Marque, dentro de ese período, las fechas en las que la gente puede registrarse. El código A-001 es del primer día marcado.',
+  eventRegistrationHint:
+    'Esos días quedan abiertos para registrarse. El primer día marcado es la letra A, el siguiente la B.',
+  eventPickRange: 'Elija el inicio y el fin para ver las fechas.',
+  eventMarkAll: 'Marcar todos',
+  eventClearDays: 'Quitar todos',
+  eventWeekdaysShort: ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'] as const,
+  eventOverlap: 'Ese período se cruza con otro evento.',
+  eventNeedRegistrationDay: 'Elija al menos un día de registro.',
+  eventList: 'Lista del evento',
+  listCode: 'Código',
   withoutCedula: 'Sin cédula',
   takePhoto: 'Tome una foto de este código.',
   keepCode:
@@ -89,6 +110,7 @@ export const ACTION_LABELS: Record<string, string> = {
   staff_change_registration_day: 'Cambiar el día',
   cancel_registration: 'Cancelar cupo',
   reissue_secret_code: 'Emitir un código nuevo',
+  create_event: 'Crear evento',
   open_service_day: 'Abrir un día',
   close_service_day: 'Cerrar un día',
   set_capacity: 'Cambiar el cupo',
@@ -111,4 +133,25 @@ export function placesLeft(count: number): string {
   if (count < 1) return 'Cupo en línea completo.'
   if (count === 1) return 'Queda 1 lugar.'
   return `Quedan ${count} lugares.`
+}
+
+export function eventMarkedCount(n: number, total: number): string {
+  if (n === 0) return `Ningún día marcado de ${total}.`
+  if (n === 1) return `1 día marcado de ${total}.`
+  return `${n} días marcados de ${total}.`
+}
+
+export const WEEKDAY_OPTIONS = [
+  { value: 1, label: 'Lunes' },
+  { value: 2, label: 'Martes' },
+  { value: 3, label: 'Miércoles' },
+  { value: 4, label: 'Jueves' },
+  { value: 5, label: 'Viernes' },
+  { value: 6, label: 'Sábado' },
+  { value: 7, label: 'Domingo' },
+] as const
+
+export function formatListCode(letter?: string | null, number?: number | null): string {
+  if (!letter || number == null || number < 1) return ''
+  return `${letter}-${String(number).padStart(3, '0')}`
 }

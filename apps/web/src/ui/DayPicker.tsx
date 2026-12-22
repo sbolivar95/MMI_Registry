@@ -1,5 +1,7 @@
-import { placesLeft } from "@mmi/shared";
+import { COPY, placesLeft } from "@mmi/shared";
+import { useState } from "react";
 import { formatCivilDate } from "../lib/format";
+import { Dialog } from "./Dialog";
 
 export type OpenDay = { service_date: string; remaining: number };
 
@@ -13,6 +15,7 @@ export function DayPicker({
   legend = "Elija el día",
   allowOverCapacity = false,
   optional = false,
+  inline = false,
 }: {
   days: OpenDay[];
   value: string;
@@ -23,19 +26,101 @@ export function DayPicker({
   legend?: string;
   allowOverCapacity?: boolean;
   optional?: boolean;
+  inline?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   const skipped = new Set(exclude == null ? [] : Array.isArray(exclude) ? exclude : [exclude]);
   const options = days.filter(
     (day) => !skipped.has(day.service_date) && (allowOverCapacity || day.remaining > 0),
   );
+  const selectedLabel = value
+    ? formatCivilDate(value)
+    : optional
+      ? COPY.noDayYet
+      : COPY.chooseDay;
+  const emptyRequired = options.length === 0 && !optional;
+
+  function pick(date: string) {
+    onChange(date);
+    setOpen(false);
+  }
+
+  const list = (
+    <DayOptions
+      optional={optional}
+      options={options}
+      value={value}
+      name={name}
+      error={error}
+      onChange={inline ? onChange : pick}
+    />
+  );
+
+  if (inline) {
+    return (
+      <fieldset className="day-grid">
+        <legend>{legend}</legend>
+        {optional ? <p className="muted">{COPY.dayOptionalHint}</p> : null}
+        {list}
+        {error ? <p className="field-error">{error}</p> : null}
+      </fieldset>
+    );
+  }
+
   return (
-    <fieldset className="day-grid">
+    <fieldset className="day-choice">
       <legend>{legend}</legend>
-      {optional ? <p className="muted">Puede guardar el registro y asignar el día después.</p> : null}
+      {optional ? <p className="muted">{COPY.dayOptionalHint}</p> : null}
+      {emptyRequired ? <p>No hay días con lugares en este momento.</p> : (
+        <div className="day-choice-summary">
+          <p className="day-choice-value">{selectedLabel}</p>
+          <button
+            className="secondary"
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+          >
+            {COPY.openDays}
+          </button>
+        </div>
+      )}
+      {error ? <p className="field-error">{error}</p> : null}
+      {open ? (
+        <Dialog title={legend} onClose={() => setOpen(false)}>
+          <div className="day-grid">{list}</div>
+          <div className="dialog-actions">
+            <button className="secondary" type="button" onClick={() => setOpen(false)}>
+              Volver
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function DayOptions({
+  optional,
+  options,
+  value,
+  name,
+  error,
+  onChange,
+}: {
+  optional: boolean;
+  options: OpenDay[];
+  value: string;
+  name: string;
+  error?: string;
+  onChange: (date: string) => void;
+}) {
+  return (
+    <>
       {optional ? (
         <label className="day-option">
           <span>
-            <strong>Todavía no hay día</strong>
+            <strong>{COPY.noDayYet}</strong>
           </span>
           <input
             type="radio"
@@ -65,7 +150,6 @@ export function DayPicker({
           />
         </label>
       ))}
-      {error ? <p className="field-error">{error}</p> : null}
-    </fieldset>
+    </>
   );
 }

@@ -6,14 +6,14 @@ An admin device that has been online once can search, register, assign a day, bo
 
 ## What is downloaded
 
-Refresh the snapshot after each successful online session start, after a direct online write, after a replay finishes, and when staff press Actualizar.
+Refresh the snapshot after each successful online session start, after a direct online write, after a replay finishes, when staff press Actualizar, and when staff open Buscar, an event, or a patient file for a person who is not yet in the copy.
 
 The snapshot contains:
 
 - The signed-in staff user and their permission keys
-- Every `service_days` row whose `service_date` is today or later in `America/La_Paz`
+- Events that have not ended yet, and every `service_days` row for those events (or whose `service_date` is today or later in `America/La_Paz`)
 - Every registration on those days, including cancelled rows so ticket numbers already retired stay visible. Completed visits on those days are included the same way.
-- Every `patients` row: names, identifier type, identifier fields, and the pre-registration chart (birth date, contact, disability, glasses, allergies, main problem, and history through “Have you had”). A `none` identifier value is stored so the row can round-trip; screens show `Sin cédula` instead of that value. `email` may be present on an older row and is null for a new registration. Screens do not show it. Registrations on today or later still carry status, day, ticket number, `visit_reason`, `attended_at`, and `version`. A person with no upcoming cupo stays in the snapshot so Buscar can open the file.
+- Every `patients` row: names, identifier type, identifier fields, and the pre-registration chart (birth date, contact, disability, glasses, allergies, main problem, and history through “Have you had”). A `none` identifier value is stored so the row can round-trip; screens show `Sin cédula` instead of that value. `email` may be present on an older row and is null for a new registration. Screens do not show it. Registrations on those event days still carry status, day, ticket number, list letter and number, `visit_reason`, `attended_at`, and `version`. A person with no upcoming cupo stays in the snapshot so Buscar can open the file.
 - `snapshot_downloaded_at` from the server clock, plus the `device_id`
 
 The snapshot does not contain:
@@ -29,9 +29,9 @@ The server creates the secret code and returns the clear value once, in the crea
 
 ## Freshness
 
-The admin shell shows the snapshot time in Spanish, in `America/La_Paz`, for example `Datos al viernes, 11 de diciembre, 09:40`. `Pendientes` and `Actualizar` sit with that time. Actualizar downloads a new snapshot and replaces the local copy, keeping rows that exist only on this device. With no connection the screen says `Se necesita internet para actualizar la copia.` and leaves the current copy in place. `Pendientes` opens the queue and shows a count when calls are waiting.
+The admin shell shows the snapshot time in Spanish, in `America/La_Paz`, for example `Datos al viernes, 11 de diciembre, 09:40`. On a wide screen, `Pendientes` and `Actualizar` sit with that time. On a narrow screen the time stays on the top bar, and those two controls sit in the menu. Actualizar downloads a new snapshot and replaces the local copy, keeping rows that exist only on this device. With no connection the screen says `Se necesita internet para actualizar la copia.` and leaves the current copy in place. `Pendientes` opens the queue and shows a count when calls are waiting.
 
-A patient who registers on the website after this download is not on the device. Offline search that finds nothing uses this message, with the snapshot time filled in:
+A patient who registers on the website after this download is not on the device. Online Buscar still lists that person from `list_patients`. Opening the file, or opening Buscar or the event while online, downloads a fresh snapshot so the desk can search and open the record. Offline search that finds nothing uses this message, with the snapshot time filled in:
 
 `No está en la copia de este dispositivo. Conéctese a internet para buscar en el registro completo. La copia es del {fecha}.`
 
@@ -89,6 +89,7 @@ The server returns a specific error. The admin UI shows that reason in Spanish.
 | The patient already has a later cupo | Needs attention. Do not create a second later day |
 | Day move sent a `version` that is not the server's current `version` | Needs attention. Show the server day from the error body |
 | Idempotency key reused with different arguments | Needs attention |
+| The new event overlaps another event’s dates | Needs attention. Do not create a second campaign on those days |
 
 A replay that matches an existing idempotency key and the same arguments is success, even if the device was not sure the first attempt landed.
 

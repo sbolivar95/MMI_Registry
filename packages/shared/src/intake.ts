@@ -95,6 +95,15 @@ export function isRealIsoDate(value: string): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+export function civilDateRange(start: string, end: string): string[] {
+  if (!isRealIsoDate(start) || !isRealIsoDate(end) || end < start) return [];
+  const days: string[] = [];
+  for (let cursor = start; cursor <= end; cursor = addCivilDays(cursor, 1)) {
+    days.push(cursor);
+  }
+  return days;
+}
+
 export function ageYears(birthDate: string, today = todayInLaPaz()): number | null {
   if (!isRealIsoDate(birthDate) || birthDate < "1900-01-01" || birthDate > today) return null;
   const [year, month, day] = birthDate.split("-").map(Number);

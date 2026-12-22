@@ -91,7 +91,9 @@ describe("patient register", () => {
     expect(screen.getByText("Revise estos datos:")).toBeInTheDocument();
     expect(screen.getAllByText("Indique si presenta alguna discapacidad.").length).toBeGreaterThan(1);
     expect(screen.queryByText("Elija un día con lugares.")).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: COPY.noDayYet })).toBeInTheDocument();
+    expect(screen.getByText(COPY.noDayYet)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: COPY.openDays })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: COPY.noDayYet })).not.toBeInTheDocument();
 
     fillPersonal();
     expect(screen.getByText(/Edad: \d+ años/)).toBeInTheDocument();

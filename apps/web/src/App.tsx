@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AdminHome } from "./admin/AdminHome";
 import { AttentionPage } from "./admin/AttentionPage";
-import { DaysPage } from "./admin/DaysPage";
+import { EventsPage } from "./admin/EventsPage";
 import { LoginPage } from "./admin/LoginPage";
 import { PatientFilePage } from "./admin/PatientFilePage";
 import { PermissionsPage } from "./admin/PermissionsPage";
@@ -36,7 +36,9 @@ export function App() {
       <Route path="/admin/entrar" element={<LoginPage />} />
       <Route path="/admin" element={<AdminHome />} />
       <Route path="/admin/registrar" element={<StaffRegisterPage />} />
-      <Route path="/admin/dias" element={<DaysPage />} />
+      <Route path="/admin/dias" element={<Navigate to="/admin/eventos" replace />} />
+      <Route path="/admin/eventos" element={<EventsPage />} />
+      <Route path="/admin/eventos/:eventId" element={<EventsPage />} />
       <Route path="/admin/paciente/:id" element={<PatientFilePage />} />
       <Route path="/admin/permisos" element={<PermissionsPage />} />
       <Route path="/admin/pendientes" element={<AttentionPage />} />

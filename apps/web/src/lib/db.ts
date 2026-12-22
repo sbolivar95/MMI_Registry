@@ -9,8 +9,21 @@ export type StaffProfile = {
   permissions: PermissionKey[];
 };
 
+export type RegistryEvent = {
+  id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  registration_end_date: string;
+  registration_dates: string[];
+  default_capacity: number;
+  local: boolean;
+  localKey: string | null;
+};
+
 export type ServiceDay = {
   id: string;
+  event_id?: string | null;
   service_date: string;
   capacity: number;
   status: "open" | "closed";
@@ -35,9 +48,12 @@ export type PatientRecord = {
 export type RegistrationRecord = {
   id: string;
   patient_id: string;
-  service_day_id: string;
+  service_day_id: string | null;
+  event_id?: string | null;
   status: "active" | "cancelled" | "completed";
   ticket_number: number | null;
+  list_letter?: string | null;
+  list_number?: number | null;
   version: number;
   source: string;
   visit_reason?: string;
@@ -71,6 +87,7 @@ export type PrintOnce = {
   idempotencyKey: string;
   secretCode: string;
   ticketNumber: number | null;
+  listCode?: string | null;
   patientName: string;
   serviceDate: string;
   cedula: string;
@@ -81,6 +98,7 @@ export type PrintOnce = {
 
 class RegistryDb extends Dexie {
   meta!: Table<SnapshotMeta, string>;
+  events!: Table<RegistryEvent, string>;
   days!: Table<ServiceDay, string>;
   patients!: Table<PatientRecord, string>;
   registrations!: Table<RegistrationRecord, string>;
@@ -94,6 +112,15 @@ class RegistryDb extends Dexie {
       days: "id, service_date, localKey",
       patients: "id, identifier_value, localKey",
       registrations: "id, patient_id, service_day_id, localKey",
+      outbox: "idempotencyKey, status, createdAt",
+      printOnce: "idempotencyKey",
+    });
+    this.version(2).stores({
+      meta: "id",
+      events: "id, start_date, localKey",
+      days: "id, service_date, event_id, localKey",
+      patients: "id, identifier_value, localKey",
+      registrations: "id, patient_id, service_day_id, event_id, localKey",
       outbox: "idempotencyKey, status, createdAt",
       printOnce: "idempotencyKey",
     });

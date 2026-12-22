@@ -21,6 +21,7 @@ export function matchesStaffSearch(
     second_surname?: string | null;
     identifier_value?: string | null;
     identifier_complement?: string | null;
+    list_code?: string | null;
   },
   query: string,
 ) {
@@ -37,6 +38,7 @@ export function matchesStaffSearch(
       person.identifier_value ?? "",
       person.identifier_complement ?? "",
       `${person.identifier_value ?? ""}${person.identifier_complement ?? ""}`,
+      person.list_code ?? "",
     ].join(" "),
   );
   const compact = haystack.replace(/\s+/g, "");

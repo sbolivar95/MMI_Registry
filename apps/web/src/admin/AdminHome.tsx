@@ -1,10 +1,11 @@
-import { COPY, snapshotMiss, todayInLaPaz } from "@mmi/shared";
-import { useEffect, useState } from "react";
+import { COPY, formatListCode, snapshotMiss, todayInLaPaz } from "@mmi/shared";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { db, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
 import { formatCivilDate, formatSnapshotTime, fullName, identityLabel } from "../lib/format";
 import { callRpc } from "../lib/rpc";
 import { matchesStaffSearch } from "../lib/search";
+import { refreshSnapshot } from "../lib/sync";
 import { Field } from "../ui/Field";
 import { Notice } from "../ui/Notice";
 import { paginate, TablePager } from "../ui/TablePager";
@@ -44,13 +45,14 @@ function Search() {
   const [downloadedAt, setDownloadedAt] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const refreshedMissing = useRef("");
 
   useEffect(() => {
     void loadRows();
   }, [desk]);
 
   async function loadRows() {
-    const [patients, registrations, days, meta] = await Promise.all([
+    let [patients, registrations, days, meta] = await Promise.all([
       db.patients.toArray(),
       db.registrations.toArray(),
       db.days.toArray(),
@@ -61,6 +63,28 @@ function Search() {
       try {
         const listed = await callRpc<DirectoryRow[]>("list_patients", {});
         if (Array.isArray(listed)) {
+          const localIds = new Set(patients.map((row) => row.id));
+          const missingKey = listed
+            .filter((row) => !localIds.has(row.id))
+            .map((row) => row.id)
+            .sort()
+            .join(",");
+          if (missingKey && refreshedMissing.current !== missingKey) {
+            refreshedMissing.current = missingKey;
+            try {
+              await refreshSnapshot();
+              window.dispatchEvent(new Event("mmi-desk"));
+              [patients, registrations, days, meta] = await Promise.all([
+                db.patients.toArray(),
+                db.registrations.toArray(),
+                db.days.toArray(),
+                db.meta.get("snapshot"),
+              ]);
+              people = directoryFromSnapshot(patients, registrations, days);
+            } catch {
+              /* Keep the online directory even if the copy stays stale. */
+            }
+          }
           const seen = new Set(listed.map((row) => row.id));
           people = [...listed, ...people.filter((row) => !seen.has(row.id))];
         }
@@ -72,7 +96,15 @@ function Search() {
     setDownloadedAt(meta?.downloadedAt ?? null);
   }
 
-  const visible = rows.filter((hit) => matchesStaffSearch(hit.patient, query));
+  const visible = rows.filter((hit) =>
+    matchesStaffSearch(
+      {
+        ...hit.patient,
+        list_code: formatListCode(hit.registration?.list_letter, hit.registration?.list_number),
+      },
+      query,
+    ),
+  );
   const paged = paginate(visible, page);
   const when = downloadedAt ? formatSnapshotTime(downloadedAt) : "esta sesión";
   const miss =
@@ -117,6 +149,7 @@ function Search() {
                   <tr>
                     <th>Nombre</th>
                     <th>Cédula</th>
+                    <th>{COPY.listCode}</th>
                     <th>Día</th>
                     <th>Estado</th>
                     <th>Acción</th>
@@ -132,6 +165,9 @@ function Search() {
                           hit.patient.identifier_complement,
                           hit.patient.identifier_type,
                         )}
+                      </td>
+                      <td data-label={COPY.listCode}>
+                        {formatListCode(hit.registration?.list_letter, hit.registration?.list_number) || "—"}
                       </td>
                       <td data-label="Día">{dayLabel(hit)}</td>
                       <td data-label="Estado">

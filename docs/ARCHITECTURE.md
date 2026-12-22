@@ -106,7 +106,8 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 | `staff_change_registration_day` | Staff, `patients.register`. Moves the first upcoming appointment onto another open cupo day, without the secret code | Yes |
 | `cancel_registration` | Staff, `patients.register` | Yes |
 | `reissue_secret_code` | Staff, `patients.register` | Yes |
-| `open_service_day` | Staff, `days.manage` | Yes |
+| `create_event` | Staff, `days.manage`. Name, start, end, selected registration dates, default cupo. Opens those visit days | Yes |
+| `open_service_day` | Staff, `days.manage`. A day inside an existing event | Yes |
 | `close_service_day` | Staff, `days.manage` | Yes |
 | `set_capacity` | Staff, `capacity.manage` | Yes |
 | `record_patient_view` | Unused by the patient file. A device that already queued it still succeeds and stores nothing | Yes |

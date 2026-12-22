@@ -1,5 +1,5 @@
 import { can, COPY, freshnessLabel, type PermissionKey } from "@mmi/shared";
-import { createContext, useContext, useEffect, useState, type ReactNode, type SVGProps } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SVGProps } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { db, type PrintOnce, type SnapshotMeta, type StaffProfile } from "../lib/db";
 import { formatSnapshotTime } from "../lib/format";
@@ -92,6 +92,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [discardOnExit, setDiscardOnExit] = useState(false);
+  const [barHeight, setBarHeight] = useState(0);
+  const barRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const menuWasOpen = useRef(false);
 
   async function reloadMeta() {
     const [snapshot, pending, attention, storedCodes] = await Promise.all([
@@ -159,6 +163,36 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  useEffect(() => {
+    if (!narrow) setMenuOpen(false);
+  }, [narrow]);
+
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!narrow || !bar) {
+      setBarHeight(0);
+      return;
+    }
+    const apply = () => setBarHeight(bar.getBoundingClientRect().height);
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [narrow, ready]);
+
+  useEffect(() => {
+    if (!narrow) {
+      menuWasOpen.current = false;
+      return;
+    }
+    if (menuOpen) {
+      document.querySelector<HTMLElement>("#admin-nav a")?.focus();
+    } else if (menuWasOpen.current) {
+      toggleRef.current?.focus();
+    }
+    menuWasOpen.current = menuOpen;
+  }, [menuOpen, narrow]);
+
   if (!ready) return <p className="admin-main">Cargando…</p>;
 
   const profile = meta?.profile ?? null;
@@ -214,17 +248,51 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <StaffContext.Provider value={{ profile, can: allow }}>
-    <div className={shellClass}>
-      <button
-        className="menu-toggle no-print"
-        type="button"
-        aria-expanded={menuOpen}
-        aria-controls="admin-nav"
-        onClick={() => setMenuOpen((open) => !open)}
-      >
-        <NavIcon name="menu" />
-        Menú
-      </button>
+    <div
+      className={shellClass}
+      style={narrow && barHeight > 0 ? { ["--admin-bar-height" as string]: `${barHeight}px` } : undefined}
+    >
+      <header className="admin-bar no-print" ref={barRef}>
+        <button
+          ref={toggleRef}
+          className="menu-toggle"
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="admin-nav"
+          aria-label={narrow && queued > 0 ? `${menuOpen ? "Cerrar" : "Menú"}, ${queued} pendientes` : undefined}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <NavIcon name={menuOpen ? "close" : "menu"} />
+          {menuOpen ? "Cerrar" : "Menú"}
+          {narrow && queued > 0 ? <span className="nav-count">{queued}</span> : null}
+        </button>
+        <div className="admin-status">
+          <p className="status-copy rail-label">{meta?.downloadedAt ? freshnessLabel(when) : "Sin copia descargada"}</p>
+          {narrow ? null : (
+            <div className="admin-status-actions">
+              <NavLink
+                to="/admin/pendientes"
+                title={rail ? "Pendientes" : undefined}
+                className={({ isActive }) => (isActive ? "sidebar-button is-active" : "sidebar-button")}
+              >
+                <NavIcon name="pending" />
+                <span className="rail-label">Pendientes</span>
+                {queued > 0 ? <span className="nav-count">{queued}</span> : null}
+              </NavLink>
+              <button
+                className="sidebar-button"
+                type="button"
+                title={rail ? "Actualizar" : undefined}
+                onClick={() => void refreshCopy()}
+                disabled={refreshing}
+              >
+                <NavIcon name="refresh" />
+                <span className="rail-label">{refreshing ? "Actualizando…" : "Actualizar"}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
       <aside className="admin-drawer no-print" inert={drawerHidden ? true : undefined}>
         <button
           className="sidebar-collapse"
@@ -263,13 +331,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
           ) : null}
           {allow("days.manage") || allow("capacity.manage") ? (
             <NavLink
-              to="/admin/dias"
-              title={rail ? "Días" : undefined}
+              to="/admin/eventos"
+              title={rail ? COPY.eventsNav : undefined}
               className={({ isActive }) => (isActive ? "nav-link is-active" : "nav-link")}
               onClick={() => setMenuOpen(false)}
             >
               <NavIcon name="days" />
-              <span className="rail-label">Días</span>
+              <span className="rail-label">{COPY.eventsNav}</span>
             </NavLink>
           ) : null}
           {profile?.is_super_admin ? (
@@ -284,6 +352,31 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </NavLink>
           ) : null}
         </nav>
+        {narrow ? (
+          <div className="drawer-status">
+            <NavLink
+              to="/admin/pendientes"
+              className={({ isActive }) => (isActive ? "sidebar-button is-active" : "sidebar-button")}
+              onClick={() => setMenuOpen(false)}
+            >
+              <NavIcon name="pending" />
+              <span className="rail-label">Pendientes</span>
+              {queued > 0 ? <span className="nav-count">{queued}</span> : null}
+            </NavLink>
+            <button
+              className="sidebar-button"
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                void refreshCopy();
+              }}
+              disabled={refreshing}
+            >
+              <NavIcon name="refresh" />
+              <span className="rail-label">{refreshing ? "Actualizando…" : "Actualizar"}</span>
+            </button>
+          </div>
+        ) : null}
         <div className="account">
           <p className="account-name rail-label">{accountName}</p>
           <button className="sidebar-button" type="button" title={rail ? "Salir" : undefined} onClick={() => void signOut()}>
@@ -292,31 +385,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </button>
         </div>
       </aside>
-      <div className="admin-status no-print">
-        <p className="status-copy rail-label">{meta?.downloadedAt ? freshnessLabel(when) : "Sin copia descargada"}</p>
-        <div className="admin-status-actions">
-          <NavLink
-            to="/admin/pendientes"
-            title={rail ? "Pendientes" : undefined}
-            className={({ isActive }) => (isActive ? "sidebar-button is-active" : "sidebar-button")}
-            onClick={() => setMenuOpen(false)}
-          >
-            <NavIcon name="pending" />
-            <span className="rail-label">Pendientes</span>
-            {queued > 0 ? <span className="nav-count">{queued}</span> : null}
-          </NavLink>
-          <button
-            className="sidebar-button"
-            type="button"
-            title={rail ? "Actualizar" : undefined}
-            onClick={() => void refreshCopy()}
-            disabled={refreshing}
-          >
-            <NavIcon name="refresh" />
-            <span className="rail-label">{refreshing ? "Actualizando…" : "Actualizar"}</span>
-          </button>
-        </div>
-      </div>
       {narrow && menuOpen ? (
         <button className="sidebar-backdrop no-print" type="button" aria-label="Cerrar menú" onClick={() => setMenuOpen(false)} />
       ) : null}
@@ -350,6 +418,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               cedula={item.cedula}
               serviceDate={item.serviceDate}
               secretCode={item.secretCode}
+              listCode={item.listCode}
               actions={
                 <>
                   <button className="primary" type="button" onClick={() => window.print()}>
@@ -389,7 +458,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 function NavIcon({
   name,
 }: {
-  name: "search" | "register" | "days" | "permissions" | "pending" | "menu" | "refresh" | "logout" | "collapse" | "expand";
+  name: "search" | "register" | "days" | "permissions" | "pending" | "menu" | "close" | "refresh" | "logout" | "collapse" | "expand";
 }) {
   const common: SVGProps<SVGSVGElement> = {
     className: "nav-icon",
@@ -474,6 +543,13 @@ function NavIcon({
         <rect x="3.5" y="4" width="17" height="16" rx="2" />
         <path d="M9 4v16" />
         <path d="M12 9.5 14.5 12 12 14.5" />
+      </svg>
+    );
+  }
+  if (name === "close") {
+    return (
+      <svg {...common}>
+        <path d="M6 6l12 12M18 6 6 18" />
       </svg>
     );
   }

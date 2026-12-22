@@ -1,5 +1,6 @@
-import { ACTION_LABELS, COPY, classifyRpcFailure, formatSecretCode, nextReplayStep, normalizeComplement, normalizeIdentifierValue, patientCodeMessage, placesLeft, snapshotMiss, whatsappShareUrl } from "@mmi/shared";
+import { ACTION_LABELS, COPY, classifyRpcFailure, eventMarkedCount, formatListCode, formatSecretCode, nextReplayStep, normalizeComplement, normalizeIdentifierValue, patientCodeMessage, placesLeft, snapshotMiss, whatsappShareUrl } from "@mmi/shared";
 import { describe, expect, it } from "vitest";
+import { matchesStaffSearch } from "../lib/search";
 
 describe("registry rules", () => {
   it("normalizes a cédula without inventing a digit pattern", () => {
@@ -66,12 +67,18 @@ describe("registry rules", () => {
   });
 
   it("says how many places remain", () => {
+    expect(eventMarkedCount(0, 15)).toBe("Ningún día marcado de 15.");
+    expect(eventMarkedCount(1, 15)).toBe("1 día marcado de 15.");
+    expect(eventMarkedCount(3, 15)).toBe("3 días marcados de 15.");
     expect(placesLeft(0)).toBe("Cupo en línea completo.");
     expect(placesLeft(1)).toBe("Queda 1 lugar.");
     expect(placesLeft(4)).toBe("Quedan 4 lugares.");
     expect(COPY.onlineCupoHint).toBe("Este cupo limita cuántas personas se registran en línea. El personal puede registrar más.");
     expect(COPY.updateCupo).toBe("Actualizar");
+    expect(formatListCode("A", 1)).toBe("A-001");
+    expect(formatListCode("B", 12)).toBe("B-012");
     expect(snapshotMiss("11 de diciembre, 09:40")).toContain("11 de diciembre, 09:40");
+    expect(ACTION_LABELS.create_event).toBe("Crear evento");
     expect(ACTION_LABELS.register_patient).toBe("Registrar paciente");
     expect(ACTION_LABELS.assign_visit_day).toBe("Asignar día");
     expect(ACTION_LABELS.book_follow_up).toBe("Agendar siguiente cita");
@@ -86,5 +93,19 @@ describe("registry rules", () => {
     expect(COPY.visitReason).toBe("Motivo");
     expect(COPY.followUpHint).toBe("El cupo actual se mantiene. Elija cualquier día posterior en el calendario.");
     expect(COPY.followUpPast).toBe("Elija un día que no haya pasado.");
+  });
+
+  it("finds a stored patient by cédula, name, or list code", () => {
+    const person = {
+      given_names: "Prueba Busqueda",
+      first_surname: "Registro",
+      identifier_value: "9090902",
+      identifier_complement: "",
+      list_code: "A-004",
+    };
+    expect(matchesStaffSearch(person, "9090902")).toBe(true);
+    expect(matchesStaffSearch(person, "Busqueda")).toBe(true);
+    expect(matchesStaffSearch(person, "A-004")).toBe(true);
+    expect(matchesStaffSearch(person, "otra")).toBe(false);
   });
 });

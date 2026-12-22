@@ -12,6 +12,7 @@ export function PrintSheet({
   nextServiceDate,
   visitReason,
   secretCode,
+  listCode,
   variant,
   extra,
   actions,
@@ -23,6 +24,7 @@ export function PrintSheet({
   nextServiceDate?: string | null;
   visitReason?: string | null;
   secretCode?: string | null;
+  listCode?: string | null;
   variant: PrintSheetVariant;
   extra?: ReactNode;
   actions?: ReactNode;
@@ -54,6 +56,11 @@ export function PrintSheet({
             </p>
           ) : null}
         </div>
+      ) : null}
+      {listCode ? (
+        <p>
+          {COPY.listCode}: {listCode}
+        </p>
       ) : null}
       {variant === "provisional" ? <p>{COPY.provisionalLine}</p> : null}
       {variant === "registration" && grouped ? <p className="secret">{grouped}</p> : null}

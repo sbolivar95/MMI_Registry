@@ -21,7 +21,7 @@ Do not invent a second stack beside [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 | Change | Update |
 | --- | --- |
-| Workflow, roles, capacity, who may see a record | [docs/PRODUCT.md](docs/PRODUCT.md), then schema and UI if they follow |
+| Workflow, roles, events, capacity, who may see a record | [docs/PRODUCT.md](docs/PRODUCT.md), then schema and UI if they follow |
 | Tables and keys | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) in the same change as the migration |
 | What a device downloads or replays | [docs/OFFLINE.md](docs/OFFLINE.md) |
 | Layout, type size, print sheet, visual identity | [docs/UI.md](docs/UI.md) |

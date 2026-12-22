@@ -104,7 +104,7 @@ describe("permissions create staff", () => {
     expect(screen.getByRole("dialog", { name: "Permisos de Daniela Saavedra" })).toBeTruthy();
     expect(screen.getByLabelText("Buscar pacientes")).toBeChecked();
     expect(screen.getByLabelText("Imprimir la hoja")).toBeChecked();
-    expect(screen.getByLabelText("Abrir y cerrar días")).not.toBeChecked();
+    expect(screen.getByLabelText("Crear eventos y días")).not.toBeChecked();
   });
 
   it("opens disable, delete, and password dialogs from the staff card", async () => {

@@ -9,7 +9,7 @@ export const PERMISSION_KEYS = [
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 
 export const PERMISSION_LABELS: Record<PermissionKey, string> = {
-  "days.manage": "Abrir y cerrar días",
+  "days.manage": "Crear eventos y días",
   "capacity.manage": "Cambiar la capacidad",
   "patients.register": "Registrar, agendar la siguiente cita, cancelar y emitir códigos",
   "patients.search": "Buscar pacientes",

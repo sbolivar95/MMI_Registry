@@ -26,8 +26,9 @@ describe("print sheets", () => {
   });
 
   it("prints a registration sheet with the grouped code", () => {
-    render(<PrintSheet {...shared} variant="registration" secretCode="482193" />);
+    render(<PrintSheet {...shared} variant="registration" secretCode="482193" listCode="A-001" />);
     expect(screen.queryByText(/Número/)).not.toBeInTheDocument();
+    expect(screen.getByText(`${COPY.listCode}: A-001`)).toBeInTheDocument();
     expect(screen.getByText("482-193")).toBeInTheDocument();
     expect(screen.getByText(COPY.takePhoto)).toBeInTheDocument();
   });

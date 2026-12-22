@@ -1,10 +1,10 @@
-import { COPY, addCivilDays, isRealIsoDate, todayInLaPaz } from "@mmi/shared";
-import { useEffect, useState, type FormEvent } from "react";
+import { COPY, addCivilDays, formatListCode, isRealIsoDate, snapshotMiss, todayInLaPaz } from "@mmi/shared";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { db, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
-import { formatCivilDate, fullName, identityLabel } from "../lib/format";
+import { formatCivilDate, formatSnapshotTime, fullName, identityLabel } from "../lib/format";
 import { RpcError } from "../lib/rpc";
-import { deviceFields, submitMutation } from "../lib/sync";
+import { deviceFields, refreshSnapshot, submitMutation } from "../lib/sync";
 import { DayPicker } from "../ui/DayPicker";
 import { ConfirmDangerDialog, Dialog } from "../ui/Dialog";
 import { IntakeSummary } from "../ui/intake";
@@ -48,12 +48,26 @@ function File() {
   const [changeDayOpen, setChangeDayOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [pendingCancel, setPendingCancel] = useState<{ visit: Visit; label: string } | null>(null);
+  const [missWhen, setMissWhen] = useState("esta sesión");
+  const refreshedId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
     void (async () => {
       try {
-        const found = await db.patients.get(id);
+        const meta = await db.meta.get("snapshot");
+        setMissWhen(meta?.downloadedAt ? formatSnapshotTime(meta.downloadedAt) : "esta sesión");
+        let found = await db.patients.get(id);
+        if (!found && navigator.onLine && refreshedId.current !== id) {
+          refreshedId.current = id;
+          try {
+            await refreshSnapshot();
+            window.dispatchEvent(new Event("mmi-desk"));
+            found = await db.patients.get(id);
+          } catch {
+            /* Keep the miss if the copy cannot be refreshed. */
+          }
+        }
         setPatient(found ?? null);
         if (!found) return;
         const today = todayInLaPaz();
@@ -92,7 +106,7 @@ function File() {
   }, [id, desk]);
 
   if (!loaded) return <p>Cargando…</p>;
-  if (!patient) return <p>No está en la copia de este dispositivo.</p>;
+  if (!patient) return <p>{snapshotMiss(missWhen)}</p>;
 
   const current = currentVisit;
   const today = todayInLaPaz();
@@ -260,10 +274,12 @@ function File() {
   function visitLine(visit: Visit) {
     const attended = Boolean(visit.registration.attended_at);
     const reason = visit.registration.visit_reason?.trim();
+    const listCode = formatListCode(visit.registration.list_letter, visit.registration.list_number);
     return (
       <>
         <p>
           Día: {formatCivilDate(visit.day.service_date)}
+          {listCode ? ` · ${listCode}` : ""}
           {visit.registration.ticket_number == null ? " · provisional" : ""}
           {attended ? ` · ${COPY.attended}` : ""}
         </p>
@@ -292,6 +308,7 @@ function File() {
         serviceDate={current?.day.service_date ?? ""}
         nextServiceDate={nextDate}
         visitReason={visitReason || null}
+        listCode={formatListCode(current?.registration.list_letter, current?.registration.list_number)}
         hideVisitOnScreen
         extra={
           patient.chart ? (
@@ -481,6 +498,7 @@ function File() {
               name="change_day"
               legend="Nuevo día"
               allowOverCapacity
+              inline
             />
             <div className="dialog-actions">
               <button className="secondary" type="button" onClick={closeChangeDay}>
