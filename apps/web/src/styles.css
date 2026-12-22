@@ -962,7 +962,6 @@ button.result-link {
   .no-print { display: none !important; }
   .print-only { display: block !important; }
   .patient-shell::before { display: none; }
-  .print-locked { display: none !important; }
   .sheet {
     border: 0;
     box-shadow: none;

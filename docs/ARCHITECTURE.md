@@ -117,7 +117,7 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 | `identify_patient_by_name` | Patient site, anon. Exact name and birth date, `none` rows only | No |
 | `book_return_visit` | Patient site, anon. New cupo for a known person. Does not rewrite the chart | No |
 | `find_registration` | Patient site, anon | No |
-| `lookup_registration` | Patient site, anon. Checks the secret code before print or a day change | No |
+| `lookup_registration` | Patient site, anon. Checks the secret code before a day change | No |
 | `change_registration_day` | Patient site, anon. Refuses a day that is already before today | No |
 
 `create-staff-user` is an Edge Function, not an RPC. It checks that the caller is the super admin, creates the Auth user with the service role, then inserts `staff_profiles` and the five permission rows. It is online only.
@@ -146,7 +146,7 @@ Display dates and the snapshot freshness time in `America/La_Paz` with Spanish c
 - If the refresh fails, the queue stays on the device until that staff user signs in again. Do not replay the queue with the anon key.
 - Signing out clears the Supabase session. It also clears the local snapshot and the queue only after the queue is empty, or after the user confirms in a dialog (with a required checkbox) that pending calls will be discarded. Discarding pending calls does not delete rows already in Supabase.
 
-Patient flows have no Supabase Auth user. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person stored without a cédula, only when the complete name and birth date hit exactly one row. `book_return_visit` takes a new cupo for that person after the old day has passed and leaves the chart as it is. The public site cannot book a second place while any cupo for today or later exists. `lookup_registration` and `change_registration_day` also receive the secret code. The function compares the code to a hash and rate-limits attempts. A wrong code does not print the sheet or change the day. When a later cupo exists, `change_registration_day` moves that later row.
+Patient flows have no Supabase Auth user. `identify_patient` and `find_registration` open a record from the cédula. `identify_patient_by_name` matches a person stored without a cédula, only when the complete name and birth date hit exactly one row. `book_return_visit` takes a new cupo for that person after the old day has passed and leaves the chart as it is. The public site cannot book a second place while any cupo for today or later exists. `lookup_registration` and `change_registration_day` also receive the secret code. The function compares the code to a hash and rate-limits attempts. A wrong code does not change the day. When a later cupo exists, `change_registration_day` moves that later row.
 
 ## Writes
 

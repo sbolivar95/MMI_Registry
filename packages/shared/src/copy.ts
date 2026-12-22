@@ -38,7 +38,7 @@ export const COPY = {
   withoutCedula: 'Sin cédula',
   takePhoto: 'Tome una foto de este código.',
   keepCode:
-    'Para consultar o cambiar el día necesitará su cédula y este código.',
+    'Puede consultar su día con la cédula. Para cambiar el día necesitará este código.',
   provisionalLine:
     'Registro provisional. Vuelva a imprimir cuando haya internet para obtener el código.',
   staffWillSearch:

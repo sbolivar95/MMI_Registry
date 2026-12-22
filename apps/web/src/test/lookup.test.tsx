@@ -68,7 +68,7 @@ describe("patient lookup", () => {
     window.print = vi.fn();
   });
 
-  it("opens the registration from the cédula and asks for the code before printing or changing the day", async () => {
+  it("opens the registration from the cédula, prints without the code, and asks for the code before changing the day", async () => {
     callRpc.mockImplementation(async (name: string, args: { secret_code?: string }) => {
       if (name === "list_open_days") return [];
       if (name === "lookup_registration" && args.secret_code !== "482193") {
@@ -92,8 +92,12 @@ describe("patient lookup", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Imprimir" }));
+    await waitFor(() => expect(window.print).toHaveBeenCalledOnce());
+    expect(callRpc).not.toHaveBeenCalledWith("lookup_registration", expect.anything());
+
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar el día" }));
     expect((await screen.findAllByText("Escriba el código de la foto.")).length).toBeGreaterThan(1);
-    expect(window.print).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Cambie su día" })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/^Código secreto/), { target: { value: "000000" } });
     fireEvent.click(screen.getByRole("button", { name: "Cambiar el día" }));
@@ -101,9 +105,6 @@ describe("patient lookup", () => {
     expect(screen.queryByRole("heading", { name: "Cambie su día" })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/^Código secreto/), { target: { value: "482193" } });
-    fireEvent.click(screen.getByRole("button", { name: "Imprimir" }));
-    await waitFor(() => expect(window.print).toHaveBeenCalledOnce());
-
     fireEvent.click(screen.getByRole("button", { name: "Cambiar el día" }));
     expect(await screen.findByRole("heading", { name: "Cambie su día" })).toBeInTheDocument();
   });

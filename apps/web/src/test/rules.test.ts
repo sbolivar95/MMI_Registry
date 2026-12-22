@@ -18,7 +18,7 @@ describe("registry rules", () => {
   it("opens WhatsApp to a Bolivia mobile with the code filled in", () => {
     const message = patientCodeMessage("482-193");
     expect(message).toBe(
-      "Su código de registro es 482-193. Para consultar o cambiar el día necesitará su cédula y este código.",
+      "Su código de registro es 482-193. Puede consultar su día con la cédula. Para cambiar el día necesitará este código.",
     );
     expect(whatsappShareUrl(message, "70000000")).toBe(`https://wa.me/59170000000?text=${encodeURIComponent(message)}`);
     expect(whatsappShareUrl(message, "+591 70000000")).toBe(`https://wa.me/59170000000?text=${encodeURIComponent(message)}`);

@@ -63,9 +63,8 @@ export function RegistrationPage() {
     }
   }
 
-  async function onPrint() {
-    const checked = await unlock();
-    if (checked) setMayPrint(true);
+  function onPrint() {
+    setMayPrint(true);
   }
 
   async function onChangeDay() {
@@ -88,8 +87,8 @@ export function RegistrationPage() {
   const reason = displayedVisitReason(record);
 
   return (
-    <PatientLayout wide title="Su registro" next="Para imprimir o cambiar el día, escriba el código de la foto.">
-      <section className={mayPrint ? "stack" : "stack print-locked"}>
+    <PatientLayout wide title="Su registro" next="Puede consultar su día. Para cambiarlo, escriba el código de la foto.">
+      <section className="stack">
         <h2>{fullName(record)}</h2>
         <p>Cédula: {identityLabel(record.identifier_value, record.identifier_complement)}</p>
         <p>Día: {formatCivilDate(record.service_date)}</p>
@@ -107,7 +106,7 @@ export function RegistrationPage() {
       </section>
       <div className="stack no-print">
         <ErrorSummary messages={summary} />
-        <Field label="Código secreto" hint="Seis números. Hace falta para imprimir o cambiar el día." error={codeError}>
+        <Field label="Código secreto" hint="Seis números. Hace falta para cambiar el día." error={codeError}>
           <input
             value={code}
             onChange={(event) => setCode(event.target.value)}
@@ -116,7 +115,7 @@ export function RegistrationPage() {
             aria-invalid={codeError ? true : undefined}
           />
         </Field>
-        <button className="secondary" type="button" disabled={busy} onClick={() => void onPrint()}>
+        <button className="secondary" type="button" onClick={onPrint}>
           Imprimir
         </button>
         <button className="secondary" type="button" disabled={busy} onClick={() => void onChangeDay()}>
