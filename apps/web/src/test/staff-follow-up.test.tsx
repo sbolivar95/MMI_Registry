@@ -1,19 +1,14 @@
-import { COPY, todayInLaPaz } from "@mmi/shared";
+import { COPY, addCivilDays, todayInLaPaz } from "@mmi/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PatientFilePage } from "../admin/PatientFilePage";
 import { formatCivilDate } from "../lib/format";
 
-function nextCivilDate(iso: string): string {
-  const [year, month, day] = iso.split("-").map(Number);
-  const value = new Date(Date.UTC(year, month - 1, day + 1));
-  return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}-${String(value.getUTCDate()).padStart(2, "0")}`;
-}
-
 const today = todayInLaPaz();
-const later = nextCivilDate(today);
-const laterStill = nextCivilDate(later);
+const later = addCivilDays(today, 1);
+const laterStill = addCivilDays(today, 2);
+const far = addCivilDays(today, 40);
 
 const snapshot = {
   id: "snapshot",
@@ -187,16 +182,17 @@ describe("staff follow-up", () => {
     renderFile();
     expect(await screen.findByRole("heading", { name: COPY.bookFollowUp })).toBeInTheDocument();
     expect(screen.getByText(COPY.followUpHint)).toBeInTheDocument();
-    const select = screen.getByLabelText("Día de la siguiente visita");
-    fireEvent.change(select, { target: { value: later } });
+    const date = screen.getByLabelText("Día de la siguiente visita");
+    expect(date).toHaveAttribute("min", later);
+    fireEvent.change(date, { target: { value: far } });
     fireEvent.change(screen.getByLabelText(COPY.visitReason), { target: { value: "Control postoperatorio" } });
-    fireEvent.submit(select.closest("form")!);
+    fireEvent.submit(date.closest("form")!);
     await waitFor(() => {
       expect(submitMutation).toHaveBeenCalledWith(
         "book_follow_up",
         expect.objectContaining({
           patient_id: "p1",
-          service_date: later,
+          service_date: far,
           visit_reason: "Control postoperatorio",
         }),
       );
@@ -206,11 +202,21 @@ describe("staff follow-up", () => {
     expect(screen.queryByText(COPY.provisionalLine)).not.toBeInTheDocument();
   });
 
+  it("does not book a follow-up on a day that already passed", async () => {
+    renderFile();
+    const date = await screen.findByLabelText("Día de la siguiente visita");
+    fireEvent.change(date, { target: { value: addCivilDays(today, -1) } });
+    fireEvent.change(screen.getByLabelText(COPY.visitReason), { target: { value: "Control" } });
+    fireEvent.submit(date.closest("form")!);
+    expect(await screen.findAllByText(COPY.followUpPast)).not.toHaveLength(0);
+    expect(submitMutation).not.toHaveBeenCalled();
+  });
+
   it("asks for a reason before booking the next visit", async () => {
     renderFile();
-    const select = await screen.findByLabelText("Día de la siguiente visita");
-    fireEvent.change(select, { target: { value: later } });
-    fireEvent.submit(select.closest("form")!);
+    const date = await screen.findByLabelText("Día de la siguiente visita");
+    fireEvent.change(date, { target: { value: later } });
+    fireEvent.submit(date.closest("form")!);
     expect(await screen.findAllByText(COPY.visitReasonRequired)).not.toHaveLength(0);
     expect(submitMutation).not.toHaveBeenCalled();
   });
@@ -230,12 +236,24 @@ describe("staff follow-up", () => {
     expect(await screen.findByText(COPY.attendedSaved)).toBeInTheDocument();
   });
 
+  it("keeps the cupo day list inside the change-day dialog", async () => {
+    renderFile();
+    expect(await screen.findByRole("button", { name: COPY.changeDay })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: new RegExp(formatCivilDate(later)) })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: COPY.changeDay }));
+    const dialog = screen.getByRole("dialog", { name: COPY.changeDay });
+    expect(within(dialog).getByRole("radio", { name: new RegExp(formatCivilDate(later)) })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Volver" }));
+    expect(screen.queryByRole("dialog", { name: COPY.changeDay })).not.toBeInTheDocument();
+    expect(submitMutation).not.toHaveBeenCalled();
+  });
+
   it("lets staff change an upcoming day without the secret code", async () => {
     renderFile();
-    expect(await screen.findByRole("heading", { name: COPY.changeDay })).toBeInTheDocument();
-    const select = screen.getByLabelText("Nuevo día");
-    fireEvent.change(select, { target: { value: later } });
-    fireEvent.submit(select.closest("form")!);
+    fireEvent.click(await screen.findByRole("button", { name: COPY.changeDay }));
+    const dialog = screen.getByRole("dialog", { name: COPY.changeDay });
+    fireEvent.click(within(dialog).getByRole("radio", { name: new RegExp(formatCivilDate(later)) }));
+    fireEvent.click(within(dialog).getByRole("button", { name: COPY.changeDay }));
     await waitFor(() => {
       expect(submitMutation).toHaveBeenCalledWith(
         "staff_change_registration_day",
@@ -247,13 +265,27 @@ describe("staff follow-up", () => {
       );
     });
     expect(await screen.findByText(COPY.daySaved)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: COPY.changeDay })).not.toBeInTheDocument();
+  });
+
+  it("hides change day and cancel cupo after the visit was attended", async () => {
+    registrations.splice(0, registrations.length, {
+      ...todayRegistration,
+      attended_at: "2026-12-22T14:00:00.000Z",
+    });
+    renderFile();
+    expect(await screen.findByText(new RegExp(COPY.attended))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: COPY.markAttended })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: COPY.changeDay })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: COPY.cancelCupo })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: COPY.bookFollowUp })).toBeInTheDocument();
   });
 
   it("asks staff to confirm before cancelling a cupo", async () => {
     renderFile();
-    fireEvent.click(await screen.findByRole("button", { name: "Cancelar registro" }));
-    const dialog = screen.getByRole("dialog", { name: "Cancelar registro" });
-    const confirm = within(dialog).getByRole("button", { name: "Cancelar registro" });
+    fireEvent.click(await screen.findByRole("button", { name: COPY.cancelCupo }));
+    const dialog = screen.getByRole("dialog", { name: COPY.cancelCupo });
+    const confirm = within(dialog).getByRole("button", { name: COPY.cancelCupo });
     expect(confirm).toBeDisabled();
     expect(submitMutation).not.toHaveBeenCalled();
     fireEvent.click(screen.getByLabelText(COPY.confirmCancelCupo));
@@ -276,8 +308,13 @@ describe("staff follow-up", () => {
       visit_reason: "Control postoperatorio",
     });
     renderFile();
-    expect(await screen.findAllByText(new RegExp(`${COPY.nextVisit}: ${formatCivilDate(later)}`))).not.toHaveLength(0);
-    expect(await screen.findAllByText(`${COPY.visitReason}: Control postoperatorio`)).not.toHaveLength(0);
+    expect(await screen.findByRole("heading", { name: COPY.visitSheet })).toBeInTheDocument();
+    expect(screen.queryByText(COPY.staffWillSearch)).not.toBeInTheDocument();
+    const visitSheet = screen.getByRole("heading", { name: COPY.visitSheet }).closest("article");
+    expect(visitSheet).toBeTruthy();
+    expect(within(visitSheet!).getByText(new RegExp(`Día: ${formatCivilDate(today)}`))).toBeInTheDocument();
+    expect(within(visitSheet!).getByText(new RegExp(`${COPY.nextVisit}: ${formatCivilDate(later)}`))).toBeInTheDocument();
+    expect(within(visitSheet!).getByText(`${COPY.visitReason}: Control postoperatorio`)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: COPY.bookFollowUp })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancelar la siguiente cita" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar la siguiente cita" }));
@@ -285,14 +322,16 @@ describe("staff follow-up", () => {
     expect(within(followUpCancel).getByRole("button", { name: "Cancelar la siguiente cita" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Volver" }));
     expect(screen.getByRole("button", { name: COPY.markAttended })).toBeInTheDocument();
-    const select = screen.getByLabelText("Nuevo día");
-    fireEvent.change(select, { target: { value: laterStill } });
-    fireEvent.submit(select.closest("form")!);
+    fireEvent.click(screen.getByRole("button", { name: COPY.changeDay }));
+    const changeDialog = screen.getByRole("dialog", { name: COPY.changeDay });
+    expect(within(changeDialog).queryByRole("radio", { name: new RegExp(formatCivilDate(later)) })).not.toBeInTheDocument();
+    fireEvent.click(within(changeDialog).getByRole("radio", { name: new RegExp(formatCivilDate(laterStill)) }));
+    fireEvent.click(within(changeDialog).getByRole("button", { name: COPY.changeDay }));
     await waitFor(() => {
       expect(submitMutation).toHaveBeenCalledWith(
         "staff_change_registration_day",
         expect.objectContaining({
-          registration_id: "r2",
+          registration_id: "r1",
           service_date: laterStill,
         }),
       );
@@ -304,7 +343,7 @@ describe("staff follow-up", () => {
     renderFile();
     expect(await screen.findByRole("button", { name: COPY.markAttended })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: COPY.bookFollowUp })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: COPY.changeDay })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: COPY.changeDay })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: COPY.markAttended }));
     await waitFor(() => {
       expect(submitMutation).toHaveBeenCalledWith(
@@ -316,10 +355,11 @@ describe("staff follow-up", () => {
       );
     });
     submitMutation.mockClear();
-    const followUpSelect = screen.getByLabelText("Día de la siguiente visita");
-    fireEvent.change(followUpSelect, { target: { value: laterStill } });
+    const followUpDate = screen.getByLabelText("Día de la siguiente visita");
+    expect(followUpDate).toHaveAttribute("min", laterStill);
+    fireEvent.change(followUpDate, { target: { value: laterStill } });
     fireEvent.change(screen.getByLabelText(COPY.visitReason), { target: { value: "Control" } });
-    fireEvent.submit(followUpSelect.closest("form")!);
+    fireEvent.submit(followUpDate.closest("form")!);
     await waitFor(() => {
       expect(submitMutation).toHaveBeenCalledWith(
         "book_follow_up",

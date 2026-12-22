@@ -15,6 +15,7 @@ export function PrintSheet({
   variant,
   extra,
   actions,
+  hideVisitOnScreen = false,
 }: {
   patientName: string;
   cedula: string;
@@ -25,6 +26,7 @@ export function PrintSheet({
   variant: PrintSheetVariant;
   extra?: ReactNode;
   actions?: ReactNode;
+  hideVisitOnScreen?: boolean;
 }) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(serviceDate) ? formatCivilDate(serviceDate) : serviceDate;
   const nextDay =
@@ -38,17 +40,24 @@ export function PrintSheet({
       {patientName ? <BrandMark size="print" /> : null}
       {patientName ? <h1>{patientName}</h1> : null}
       {cedula ? <p>Cédula: {cedula}</p> : null}
-      {serviceDate ? <p>Día: {day}</p> : null}
-      {nextDay ? <p>{COPY.nextVisit}: {nextDay}</p> : null}
-      {visitReason ? (
-        <p>
-          {COPY.visitReason}: {visitReason}
-        </p>
+      {serviceDate || nextDay || visitReason ? (
+        <div className={hideVisitOnScreen ? "print-only" : undefined}>
+          {serviceDate ? <p>Día: {day}</p> : null}
+          {nextDay ? (
+            <p>
+              {COPY.nextVisit}: {nextDay}
+            </p>
+          ) : null}
+          {visitReason ? (
+            <p>
+              {COPY.visitReason}: {visitReason}
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {variant === "provisional" ? <p>{COPY.provisionalLine}</p> : null}
       {variant === "registration" && grouped ? <p className="secret">{grouped}</p> : null}
       {variant === "registration" ? <p>{COPY.takePhoto}</p> : null}
-      <p>{COPY.staffWillSearch}</p>
       {extra}
       {actions ? <div className="row no-print">{actions}</div> : null}
     </article>

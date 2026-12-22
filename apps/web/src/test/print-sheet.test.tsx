@@ -17,7 +17,12 @@ describe("print sheets", () => {
     expect(screen.getByText(/martes, 15 de diciembre de 2026/)).toBeInTheDocument();
     expect(screen.queryByText(/Número/)).not.toBeInTheDocument();
     expect(screen.queryByText(formatSecretCode("482193"))).not.toBeInTheDocument();
-    expect(screen.getByText(COPY.staffWillSearch)).toBeInTheDocument();
+    expect(screen.queryByText(COPY.staffWillSearch)).not.toBeInTheDocument();
+  });
+
+  it("can keep visit dates off the screen copy of an arrival sheet", () => {
+    render(<PrintSheet {...shared} variant="arrival" hideVisitOnScreen />);
+    expect(screen.getByText(/martes, 15 de diciembre de 2026/).closest(".print-only")).toBeTruthy();
   });
 
   it("prints a registration sheet with the grouped code", () => {

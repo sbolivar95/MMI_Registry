@@ -1,13 +1,16 @@
-import { can, COPY, freshnessLabel, snapshotMiss } from "@mmi/shared";
+import { addCivilDays, can, COPY, freshnessLabel, snapshotMiss, todayInLaPaz } from "@mmi/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminHome } from "../admin/AdminHome";
 import { DaysPage } from "../admin/DaysPage";
-import { formatSnapshotTime } from "../lib/format";
+import { formatCivilDate, formatSnapshotTime } from "../lib/format";
 import { callRpc } from "../lib/rpc";
 import { refreshSnapshot } from "../lib/sync";
 import { PAGE_SIZE } from "../ui/TablePager";
+
+const today = todayInLaPaz();
+const later = addCivilDays(today, 1);
 
 const downloadedAt = "2026-12-11T13:40:00.000Z";
 
@@ -54,12 +57,34 @@ const registration = {
 
 const day = {
   id: "d1",
-  service_date: "2026-12-15",
+  service_date: today,
   capacity: 20,
   status: "open" as const,
   local: false,
   localKey: null,
 };
+
+const laterDay = {
+  id: "d2",
+  service_date: later,
+  capacity: 20,
+  status: "open" as const,
+  local: false,
+  localKey: null,
+};
+
+const laterRegistration = {
+  ...registration,
+  id: "r2",
+  service_day_id: "d2",
+  ticket_number: 5,
+  local: false,
+  localKey: "k2",
+  visit_reason: "Cirugía",
+};
+
+const registrations = [registration];
+const days = [day];
 
 vi.mock("../lib/supabase", () => ({
   supabase: {
@@ -93,8 +118,8 @@ vi.mock("../lib/db", () => ({
     },
     printOnce: { toArray: vi.fn(async () => []), delete: vi.fn() },
     patients: { toArray: vi.fn(async () => [patient]) },
-    registrations: { toArray: vi.fn(async () => [registration]) },
-    days: { toArray: vi.fn(async () => [day]) },
+    registrations: { toArray: async () => registrations },
+    days: { toArray: async () => days },
     delete: vi.fn(),
   },
 }));
@@ -112,6 +137,8 @@ describe("staff desk", () => {
     registration.visit_reason = "";
     registration.ticket_number = null;
     registration.local = true;
+    registrations.splice(0, registrations.length, registration);
+    days.splice(0, days.length, day);
   });
 
   it("shows snapshot time, queue count, and a provisional search hit", async () => {
@@ -124,7 +151,8 @@ describe("staff desk", () => {
     await waitFor(() => {
       expect(screen.getByText(freshnessLabel(when))).toBeInTheDocument();
     });
-    expect(screen.getByText("3 en espera")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Pendientes/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: /Pendientes/ })).getByText("3")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: COPY.staffPatientList })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Más filtros" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Fecha de nacimiento")).not.toBeInTheDocument();
@@ -136,10 +164,52 @@ describe("staff desk", () => {
     expect(screen.getByText("provisional")).toBeInTheDocument();
   });
 
-  it("shows the attended mark and the visit reason on a search hit", async () => {
+  it("keeps a follow-up on the same search row", async () => {
     registration.ticket_number = 4;
     registration.local = false;
-    registration.attended_at = "2026-12-15T14:00:00.000Z";
+    registration.attended_at = "2026-12-22T14:00:00.000Z";
+    registrations.splice(0, registrations.length, registration, laterRegistration);
+    days.splice(0, days.length, day, laterDay);
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    expect(await screen.findAllByText("María López")).toHaveLength(1);
+    const row = screen.getByText("María López").closest("tr");
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).queryByText(formatCivilDate(today))).not.toBeInTheDocument();
+    expect(within(row as HTMLElement).getByText(formatCivilDate(later))).toBeInTheDocument();
+    expect(within(row as HTMLElement).queryByText(COPY.attended)).not.toBeInTheDocument();
+    expect(within(row as HTMLElement).getByText(`${COPY.visitReason}: Cirugía`)).toBeInTheDocument();
+    expect(within(row as HTMLElement).getAllByRole("link", { name: "Abrir" })).toHaveLength(1);
+    registration.ticket_number = null;
+    registration.local = true;
+    registration.attended_at = null;
+  });
+
+  it("hides an attended cupo when there is nothing left to attend", async () => {
+    registration.ticket_number = 4;
+    registration.local = false;
+    registration.attended_at = "2026-12-22T14:00:00.000Z";
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminHome />
+      </MemoryRouter>,
+    );
+    fireEvent.change(await screen.findByLabelText("Cédula o nombre"), { target: { value: "1234567" } });
+    const row = (await screen.findByText("María López")).closest("tr");
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByText("Sin cupo actual")).toBeInTheDocument();
+    expect(within(row as HTMLElement).queryByText(COPY.attended)).not.toBeInTheDocument();
+    registration.ticket_number = null;
+    registration.local = true;
+    registration.attended_at = null;
+  });
+
+  it("shows the reason on the next visit they still have to attend", async () => {
+    registration.ticket_number = 4;
+    registration.local = false;
     registration.visit_reason = "Control postoperatorio";
     render(
       <MemoryRouter initialEntries={["/admin"]}>
@@ -147,10 +217,11 @@ describe("staff desk", () => {
       </MemoryRouter>,
     );
     fireEvent.change(await screen.findByLabelText("Cédula o nombre"), { target: { value: "1234567" } });
-    expect(await screen.findByText(COPY.attended)).toBeInTheDocument();
-    expect(screen.getByText(`${COPY.visitReason}: Control postoperatorio`)).toBeInTheDocument();
+    expect(await screen.findByText(`${COPY.visitReason}: Control postoperatorio`)).toBeInTheDocument();
+    expect(screen.queryByText(COPY.attended)).not.toBeInTheDocument();
     registration.ticket_number = null;
     registration.local = true;
+    registration.visit_reason = "";
   });
 
   it("lists stored patients from the server even without an upcoming cupo", async () => {
@@ -266,6 +337,7 @@ describe("staff desk", () => {
     expect(screen.getByRole("link", { name: "Buscar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ampliar menú" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Pendientes/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Actualizar" })).toBeInTheDocument();
   });
 
@@ -307,7 +379,14 @@ describe("staff desk", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("button", { name: "Abrir día" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Guardar cupo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Fecha")).toHaveAttribute("min", today);
+    expect(screen.getByText(COPY.onlineCupoHint)).toBeInTheDocument();
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("button", { name: COPY.updateCupo })).toBeInTheDocument();
+    expect(within(table).getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
+    expect(within(table).getByRole("button", { name: COPY.updateCupo }).closest("form")).toBe(
+      within(table).getByRole("button", { name: "Cerrar" }).closest("form"),
+    );
   });
 
   it("blocks Días on a direct URL without the keys", async () => {

@@ -29,7 +29,7 @@ The server creates the secret code and returns the clear value once, in the crea
 
 ## Freshness
 
-The admin shell shows the snapshot time in Spanish, in `America/La_Paz`, for example `Datos al viernes, 11 de diciembre, 09:40`. Actualizar sits with that time. It downloads a new snapshot and replaces the local copy, keeping rows that exist only on this device. With no connection the screen says `Se necesita internet para actualizar la copia.` and leaves the current copy in place. If the queue is non-empty, show how many calls are waiting.
+The admin shell shows the snapshot time in Spanish, in `America/La_Paz`, for example `Datos al viernes, 11 de diciembre, 09:40`. `Pendientes` and `Actualizar` sit with that time. Actualizar downloads a new snapshot and replaces the local copy, keeping rows that exist only on this device. With no connection the screen says `Se necesita internet para actualizar la copia.` and leaves the current copy in place. `Pendientes` opens the queue and shows a count when calls are waiting.
 
 A patient who registers on the website after this download is not on the device. Offline search that finds nothing uses this message, with the snapshot time filled in:
 
@@ -82,10 +82,10 @@ The server returns a specific error. The admin UI shows that reason in Spanish.
 
 | Situation | Result |
 | --- | --- |
-| The day is full when the call arrives | Needs attention. The local registration is not confirmed |
-| The day is closed or does not exist | Needs attention |
-| Capacity would fall below the active count already on the server | Needs attention. The local capacity number is not confirmed |
+| The day is full when a patient-site call arrives | Needs attention only for public self-register and public change-day. Staff register, staff change-day, and staff follow-up are not blocked by a full online cupo |
+| The day is closed or does not exist | Needs attention for register and change-day. Staff follow-up on a missing or closed date succeeds: the server stores a closed day if needed |
 | The patient already has a cupo for today or a later day (website or another device) | Needs attention. Do not create a second first registration |
+| The visit was already marked attended | Needs attention. Do not move or cancel that cupo |
 | The patient already has a later cupo | Needs attention. Do not create a second later day |
 | Day move sent a `version` that is not the server's current `version` | Needs attention. Show the server day from the error body |
 | Idempotency key reused with different arguments | Needs attention |

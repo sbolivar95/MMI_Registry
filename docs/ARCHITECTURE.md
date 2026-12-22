@@ -100,9 +100,9 @@ Staff functions receive the signed-in user as `auth.uid()`. They reject a disabl
 | `download_snapshot` | Staff | No. This is the download |
 | `list_patients` | Staff, `patients.search` or `patients.register`. Lookup table of every stored person | No |
 | `register_patient` | Staff, `patients.register` | Yes |
-| `book_follow_up` | Staff, `patients.register`. Next visit after the current cupo, with a written reason, even before that visit day. Does not rewrite the chart or rotate the code | Yes |
+| `book_follow_up` | Staff, `patients.register`. Next visit on any future day after the current cupo, with a written reason, even before that visit day. Creates a closed `service_days` row when that date was never opened. Does not rewrite the chart or rotate the code | Yes |
 | `mark_attended` | Staff, `patients.register`. Marks the current cupo as seen, even before that service day. Does not cancel or complete the cupo | Yes |
-| `staff_change_registration_day` | Staff, `patients.register`. Moves an upcoming cupo without the secret code | Yes |
+| `staff_change_registration_day` | Staff, `patients.register`. Moves the first upcoming appointment onto another open cupo day, without the secret code | Yes |
 | `cancel_registration` | Staff, `patients.register` | Yes |
 | `reissue_secret_code` | Staff, `patients.register` | Yes |
 | `open_service_day` | Staff, `days.manage` | Yes |
@@ -158,11 +158,11 @@ Patient writes are online only. A failed patient request shows an error. The pat
 
 Ticket numbers are assigned inside the function that accepts the registration and are not shown. Attention is first come, first served. The client prints a provisional sheet until that response includes the secret code. Two offline desks cannot hand out the same number.
 
-Business failures raise a Postgres exception whose message is JSON the admin UI can show in Spanish. PostgREST surfaces that as a client error. The queue treats it as needs-attention. Connection failures and HTTP 5xx stay pending and retry. A business failure is not stored as the idempotent success, so the same key can succeed later, after staff fix the cause (for example by raising capacity).
+Business failures raise a Postgres exception whose message is JSON the admin UI can show in Spanish. PostgREST surfaces that as a client error. The queue treats it as needs-attention. Connection failures and HTTP 5xx stay pending and retry. A business failure is not stored as the idempotent success, so the same key can succeed later, after staff fix the cause (for example by opening a closed day).
 
 ## Conflict rule
 
-Postgres is the authority. Replay is ordered per device and stops at the first call the function rejects for a business reason (day full, day closed, version conflict, patient already registered). That call stays in a needs-attention list. Calls behind it wait. The staff user fixes or discards the blocked call. Network failures retry. Business rejections do not retry forever.
+Postgres is the authority. Replay is ordered per device and stops at the first call the function rejects for a business reason (day closed, version conflict, patient already registered). That call stays in a needs-attention list. Calls behind it wait. The staff user fixes or discards the blocked call. Network failures retry. Business rejections do not retry forever. A full online cupo is not a staff replay failure.
 
 The cases are listed in [OFFLINE.md](OFFLINE.md).
 

@@ -17,8 +17,11 @@ export const COPY = {
   usedMmiBefore: '¿Ha usado los servicios de MMI antes?',
   returnChartHint: 'Estos datos ya están guardados. Solo elija el día.',
   nextVisit: 'Siguiente cita',
+  visitSheet: 'Visita',
   bookFollowUp: 'Agendar siguiente cita',
-  followUpHint: 'El cupo actual se mantiene. Elija el día de la siguiente visita.',
+  followUpHint: 'El cupo actual se mantiene. Elija cualquier día posterior en el calendario.',
+  followUpPast: 'Elija un día que no haya pasado.',
+  followUpAfter: 'Elija un día posterior a la visita actual.',
   followUpSaved: 'La siguiente cita quedó guardada.',
   markAttended: 'Ya fue atendido',
   attended: 'Atendido',
@@ -28,6 +31,10 @@ export const COPY = {
   visitReasonRequired: 'Escriba el motivo de la siguiente cita.',
   changeDay: 'Cambiar el día',
   daySaved: 'El día quedó guardado.',
+  dayAlreadyOpen: 'Ese día ya está abierto.',
+  openDayHint: 'Elija un día de hoy en adelante. Si el día ya está en la lista como cerrado, ábralo desde la tabla.',
+  onlineCupoHint: 'Este cupo limita cuántas personas se registran en línea. El personal puede registrar más.',
+  updateCupo: 'Actualizar',
   withoutCedula: 'Sin cédula',
   takePhoto: 'Tome una foto de este código.',
   keepCode:
@@ -40,6 +47,8 @@ export const COPY = {
     'Compártalo con el paciente. Si sale de esta pantalla, el código no vuelve a mostrarse.',
   forbidden: 'No tiene permiso para esta acción.',
   snapshotRefreshOffline: 'Se necesita internet para actualizar la copia.',
+  cancelCupo: 'Cancelar cupo',
+  alreadyAttended: 'Esta visita ya fue atendida.',
   confirmCancelCupo: 'Confirmo que quiero cancelar este cupo.',
   confirmDeleteAccount: 'Confirmo que quiero eliminar esta cuenta.',
   confirmDisableAccount: 'Confirmo que quiero deshabilitar esta cuenta.',
@@ -70,7 +79,7 @@ export const ACTION_LABELS: Record<string, string> = {
   book_follow_up: 'Agendar siguiente cita',
   mark_attended: 'Ya fue atendido',
   staff_change_registration_day: 'Cambiar el día',
-  cancel_registration: 'Cancelar registro',
+  cancel_registration: 'Cancelar cupo',
   reissue_secret_code: 'Emitir un código nuevo',
   open_service_day: 'Abrir un día',
   close_service_day: 'Cerrar un día',
@@ -91,6 +100,7 @@ export function freshnessLabel(when: string): string {
 }
 
 export function placesLeft(count: number): string {
+  if (count < 1) return 'Cupo en línea completo.'
   if (count === 1) return 'Queda 1 lugar.'
   return `Quedan ${count} lugares.`
 }

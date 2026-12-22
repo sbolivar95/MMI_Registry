@@ -82,6 +82,12 @@ export function todayInLaPaz(now = new Date()): string {
     .slice(0, 10);
 }
 
+export function addCivilDays(iso: string, days: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const value = new Date(Date.UTC(year, month - 1, day + days));
+  return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}-${String(value.getUTCDate()).padStart(2, "0")}`;
+}
+
 export function isRealIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);

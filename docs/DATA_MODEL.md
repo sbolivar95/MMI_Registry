@@ -39,7 +39,7 @@ The clear code is six digits, shown in two groups of three, for example `482-193
 | Key | Allows |
 | --- | --- |
 | `days.manage` | Open a day, close a day, correct the date metadata the product already allows |
-| `capacity.manage` | Raise or lower a day's capacity inside the rule in [PRODUCT.md](PRODUCT.md) |
+| `capacity.manage` | Raise or lower a day's online self-registration cupo inside the rule in [PRODUCT.md](PRODUCT.md) |
 | `patients.register` | Create a registration at the desk, book the next visit, cancel one, issue a new secret code, and list stored patients for lookup |
 | `patients.search` | Find a stored patient by cédula or name and open the record without the secret code |
 | `patients.print` | Print the sheet |
@@ -148,7 +148,7 @@ Unique on `(identifier_type, identifier_value, identifier_complement)`.
 | `created_at` | not null |
 | `updated_at` | not null |
 
-A transaction that lowers `capacity` must count active registrations on that day and reject the update when the new capacity would be smaller than that count.
+`capacity` is the public self-registration limit. Staff may store more active registrations than that number. Lowering `capacity` below the active count is allowed; public `list_open_days` then shows zero remaining places. Staff follow-up may insert a `closed` row for a date that was never opened. It does not raise `capacity`. Public `list_open_days` still returns only `open` days.
 
 ### `registrations`
 
@@ -162,7 +162,7 @@ A patient may have one upcoming `active` row and one later `active` row at the s
 | `status` | `active`, `cancelled`, or `completed` |
 | `ticket_number` | integer, null only before the server accepts the row. Unique per `service_day_id` when not null. Never reused, including after cancel or after a move to another day. Stored for that accounting. Screens and printed sheets do not show it, because attention is first come, first served |
 | `visit_reason` | not null, default `''`. Staff write this when they book the next visit. Empty on the first cupo. Not a chart field and not a doctor exam |
-| `attended_at` | null until staff mark `Ya fue atendido` on the current cupo. May be set before that service day. Does not change `status` and does not free a place |
+| `attended_at` | null until staff mark `Ya fue atendido` on the current cupo. May be set before that service day. Does not change `status` and does not free a place. After it is set, staff cannot move or cancel that row |
 | `version` | integer, not null, starts at 1. Increment on day change, on cancel, and when staff mark attended |
 | `source` | `patient_web` or `admin_app` |
 | `registered_by_user_id` | null when the patient registered themselves. References `staff_profiles` when staff registered them |
@@ -172,9 +172,9 @@ A patient may have one upcoming `active` row and one later `active` row at the s
 | `created_at` | server time, not null |
 | `updated_at` | not null |
 
-Changing the day updates one row. Patients move a later cupo when one exists; otherwise they move the upcoming registration, and they need the secret code. Staff move a chosen active row from the patient file, without the secret code. The transaction frees the old day, takes a place on the new day, retires the old ticket number, assigns a new ticket number, and increments `version`. The request includes the `version` of the row being moved. A mismatch rejects the write. A service day already before today cannot be moved. The person cannot move onto a day that already has an active cupo for them.
+Changing the day updates one row. Patients move a later cupo when one exists; otherwise they move the upcoming registration, and they need the secret code. Staff move a chosen active row from the patient file, without the secret code, only when `attended_at` is still null. The transaction frees the old day, takes a place on the new day, retires the old ticket number, assigns a new ticket number, and increments `version`. The request includes the `version` of the row being moved. A mismatch rejects the write. A service day already before today cannot be moved. The person cannot move onto a day that already has an active cupo for them.
 
-Cancelling sets `status` to `cancelled`, increments `version`, and frees a place. The ticket number stays on the row so it is not issued again. Staff cancel with `patients.register`. Patients do not cancel in v1; they change the day or ask staff.
+Cancelling sets `status` to `cancelled`, increments `version`, and frees a place. The ticket number stays on the row so it is not issued again. Staff cancel with `patients.register`, only when `attended_at` is still null. Patients do not cancel in v1; they change the day or ask staff.
 
 Completing sets `status` to `completed`, increments `version`, and leaves the ticket number retired. It does not return a place on the past day. Completing a leftover past visit happens inside the transaction that creates the next active registration after that day has passed, or when a later active cupo already exists. Booking a next visit does not complete the current cupo.
 
@@ -240,4 +240,4 @@ Each bullet is the body of one SQL function. The function commits or rolls back 
 - Capacity or day status change + idempotency row.
 - Permission insert or delete.
 
-The capacity check and the ticket-number assignment happen inside the registration transaction, under a lock on the `service_days` row, so two concurrent requests cannot both take the last place or the same ticket number.
+The public capacity check and the ticket-number assignment happen inside the registration transaction, under a lock on the `service_days` row, so two concurrent patient-site requests cannot both take the last public place or the same ticket number. Staff writes skip that public cupo check.

@@ -148,14 +148,20 @@ async function rememberSharedCode(idempotencyKey: string, result: RegisterResult
 
 async function applyOptimistic(name: QueuedRpcName, args: Record<string, unknown>, idempotencyKey: string) {
   if (name === "open_service_day") {
-    await db.days.put({
-      id: crypto.randomUUID(),
-      service_date: String(args.service_date),
-      capacity: Number(args.capacity),
-      status: "open",
-      local: true,
-      localKey: idempotencyKey,
-    });
+    const serviceDate = String(args.service_date);
+    const existing = await db.days.where("service_date").equals(serviceDate).first();
+    if (existing) {
+      await db.days.put({ ...existing, status: "open" });
+    } else {
+      await db.days.put({
+        id: crypto.randomUUID(),
+        service_date: serviceDate,
+        capacity: Number(args.capacity),
+        status: "open",
+        local: true,
+        localKey: idempotencyKey,
+      });
+    }
   }
   if (name === "set_capacity") {
     const day = await db.days.where("service_date").equals(String(args.service_date)).first();
@@ -214,11 +220,23 @@ async function applyOptimistic(name: QueuedRpcName, args: Record<string, unknown
   }
   if (name === "book_follow_up") {
     const provisional = await nextProvisionalRef();
-    const day = await db.days.where("service_date").equals(String(args.service_date)).first();
+    const serviceDate = String(args.service_date);
+    let day = await db.days.where("service_date").equals(serviceDate).first();
+    if (!day) {
+      day = {
+        id: `local-${serviceDate}`,
+        service_date: serviceDate,
+        capacity: 1,
+        status: "closed",
+        local: true,
+        localKey: idempotencyKey,
+      };
+      await db.days.put(day);
+    }
     await db.registrations.put({
       id: crypto.randomUUID(),
       patient_id: String(args.patient_id),
-      service_day_id: day?.id ?? `local-${args.service_date}`,
+      service_day_id: day.id,
       status: "active",
       ticket_number: null,
       version: 1,

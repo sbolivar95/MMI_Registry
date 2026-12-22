@@ -66,17 +66,24 @@ describe("registry rules", () => {
   });
 
   it("says how many places remain", () => {
+    expect(placesLeft(0)).toBe("Cupo en línea completo.");
     expect(placesLeft(1)).toBe("Queda 1 lugar.");
     expect(placesLeft(4)).toBe("Quedan 4 lugares.");
+    expect(COPY.onlineCupoHint).toBe("Este cupo limita cuántas personas se registran en línea. El personal puede registrar más.");
+    expect(COPY.updateCupo).toBe("Actualizar");
     expect(snapshotMiss("11 de diciembre, 09:40")).toContain("11 de diciembre, 09:40");
     expect(ACTION_LABELS.register_patient).toBe("Registrar paciente");
     expect(ACTION_LABELS.book_follow_up).toBe("Agendar siguiente cita");
     expect(ACTION_LABELS.mark_attended).toBe("Ya fue atendido");
     expect(ACTION_LABELS.staff_change_registration_day).toBe("Cambiar el día");
+    expect(ACTION_LABELS.cancel_registration).toBe("Cancelar cupo");
+    expect(COPY.cancelCupo).toBe("Cancelar cupo");
     expect(COPY.nextVisit).toBe("Siguiente cita");
+    expect(COPY.visitSheet).toBe("Visita");
     expect(COPY.bookFollowUp).toBe("Agendar siguiente cita");
     expect(COPY.markAttended).toBe("Ya fue atendido");
     expect(COPY.visitReason).toBe("Motivo");
-    expect(COPY.followUpHint).toBe("El cupo actual se mantiene. Elija el día de la siguiente visita.");
+    expect(COPY.followUpHint).toBe("El cupo actual se mantiene. Elija cualquier día posterior en el calendario.");
+    expect(COPY.followUpPast).toBe("Elija un día que no haya pasado.");
   });
 });

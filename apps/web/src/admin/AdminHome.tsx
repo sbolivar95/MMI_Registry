@@ -1,4 +1,4 @@
-import { COPY, snapshotMiss } from "@mmi/shared";
+import { COPY, snapshotMiss, todayInLaPaz } from "@mmi/shared";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { db, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
@@ -139,9 +139,6 @@ function Search() {
                           {hit.registration?.ticket_number == null && hit.registration ? (
                             <span className="chip chip-warn">provisional</span>
                           ) : null}
-                          {hit.registration?.attended_at ? (
-                            <span className="chip chip-ok">{COPY.attended}</span>
-                          ) : null}
                           {hit.registration?.visit_reason?.trim() ? (
                             <span>
                               {COPY.visitReason}: {hit.registration.visit_reason.trim()}
@@ -179,11 +176,7 @@ function directoryFromSnapshot(
 ): DirectoryRow[] {
   return patients
     .map((patient) => {
-      const upcoming = registrations
-        .filter((row) => row.patient_id === patient.id && row.status === "active")
-        .map((registration) => days.find((day) => day.id === registration.service_day_id)?.service_date)
-        .filter((value): value is string => Boolean(value))
-        .sort();
+      const upcoming = upcomingPending(patient.id, registrations, days);
       return {
         id: patient.id,
         given_names: patient.given_names,
@@ -192,34 +185,59 @@ function directoryFromSnapshot(
         identifier_type: patient.identifier_type,
         identifier_value: patient.identifier_type === "none" ? "" : patient.identifier_value,
         identifier_complement: patient.identifier_complement,
-        service_date: upcoming[0] ?? null,
+        service_date: upcoming?.day.service_date ?? null,
       };
     })
     .sort((a, b) => fullName(a).localeCompare(fullName(b), "es"));
 }
 
-function searchHits(people: DirectoryRow[], registrations: RegistrationRecord[], days: ServiceDay[]): Hit[] {
-  return people.flatMap((patient) => {
-    const active = registrations.filter((row) => row.patient_id === patient.id && row.status === "active");
-    if (active.length === 0) {
-      return [
-        {
-          key: patient.id,
-          patient,
-          day: patient.service_date ? days.find((day) => day.service_date === patient.service_date) : undefined,
-        },
-      ];
-    }
-    return active.map((registration) => ({
-      key: registration.id,
-      patient,
+function upcomingPending(
+  patientId: string,
+  registrations: RegistrationRecord[],
+  days: ServiceDay[],
+) {
+  const today = todayInLaPaz();
+  return registrations
+    .filter((row) => row.patient_id === patientId && row.status === "active" && !row.attended_at)
+    .map((registration) => ({
       registration,
-      day: days.find((day) => day.id === registration.service_day_id),
-    }));
+      day: days.find((item) => item.id === registration.service_day_id),
+    }))
+    .filter((visit): visit is { registration: RegistrationRecord; day: ServiceDay } =>
+      Boolean(visit.day && visit.day.service_date >= today),
+    )
+    .sort((a, b) => a.day.service_date.localeCompare(b.day.service_date))[0];
+}
+
+function searchHits(people: DirectoryRow[], registrations: RegistrationRecord[], days: ServiceDay[]): Hit[] {
+  const today = todayInLaPaz();
+  return people.map((patient) => {
+    const pending = upcomingPending(patient.id, registrations, days);
+    if (pending) {
+      return {
+        key: patient.id,
+        patient,
+        registration: pending.registration,
+        day: pending.day,
+      };
+    }
+    const snapshotKnowsCupos = registrations.some((row) => {
+      if (row.patient_id !== patient.id || row.status !== "active") return false;
+      const day = days.find((item) => item.id === row.service_day_id);
+      return Boolean(day && day.service_date >= today);
+    });
+    if (snapshotKnowsCupos) {
+      return { key: patient.id, patient: { ...patient, service_date: null } };
+    }
+    return {
+      key: patient.id,
+      patient,
+      day: patient.service_date ? days.find((item) => item.service_date === patient.service_date) : undefined,
+    };
   });
 }
 
 function dayLabel(hit: Hit) {
-  const iso = hit.day?.service_date ?? hit.patient.service_date;
+  const iso = hit.day?.service_date ?? (hit.registration ? undefined : hit.patient.service_date);
   return iso ? formatCivilDate(iso) : "Sin cupo actual";
 }

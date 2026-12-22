@@ -283,16 +283,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <span className="rail-label">Permisos</span>
             </NavLink>
           ) : null}
-          <NavLink
-            to="/admin/pendientes"
-            title={rail ? "Pendientes" : undefined}
-            className={({ isActive }) => (isActive ? "nav-link is-active" : "nav-link")}
-            onClick={() => setMenuOpen(false)}
-          >
-            <NavIcon name="pending" />
-            <span className="rail-label">Pendientes</span>
-            {queued > 0 ? <span className="nav-count">{queued}</span> : null}
-          </NavLink>
         </nav>
         <div className="account">
           <p className="account-name rail-label">{accountName}</p>
@@ -304,19 +294,28 @@ export function AdminShell({ children }: { children: ReactNode }) {
       </aside>
       <div className="admin-status no-print">
         <p className="status-copy rail-label">{meta?.downloadedAt ? freshnessLabel(when) : "Sin copia descargada"}</p>
-        <button
-          className="sidebar-button"
-          type="button"
-          title={rail ? "Actualizar" : undefined}
-          onClick={() => void refreshCopy()}
-          disabled={refreshing}
-        >
-          <NavIcon name="refresh" />
-          <span className="rail-label">{refreshing ? "Actualizando…" : "Actualizar"}</span>
-        </button>
-        {queued > 0 ? (
-          <span className="queue-pill rail-label">{queued === 1 ? "1 en espera" : `${queued} en espera`}</span>
-        ) : null}
+        <div className="admin-status-actions">
+          <NavLink
+            to="/admin/pendientes"
+            title={rail ? "Pendientes" : undefined}
+            className={({ isActive }) => (isActive ? "sidebar-button is-active" : "sidebar-button")}
+            onClick={() => setMenuOpen(false)}
+          >
+            <NavIcon name="pending" />
+            <span className="rail-label">Pendientes</span>
+            {queued > 0 ? <span className="nav-count">{queued}</span> : null}
+          </NavLink>
+          <button
+            className="sidebar-button"
+            type="button"
+            title={rail ? "Actualizar" : undefined}
+            onClick={() => void refreshCopy()}
+            disabled={refreshing}
+          >
+            <NavIcon name="refresh" />
+            <span className="rail-label">{refreshing ? "Actualizando…" : "Actualizar"}</span>
+          </button>
+        </div>
       </div>
       {narrow && menuOpen ? (
         <button className="sidebar-backdrop no-print" type="button" aria-label="Cerrar menú" onClick={() => setMenuOpen(false)} />

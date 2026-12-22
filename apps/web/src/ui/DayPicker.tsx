@@ -10,6 +10,8 @@ export function DayPicker({
   exclude,
   error,
   name = "service_date",
+  legend = "Elija el día",
+  allowOverCapacity = false,
 }: {
   days: OpenDay[];
   value: string;
@@ -17,12 +19,16 @@ export function DayPicker({
   exclude?: string | string[];
   error?: string;
   name?: string;
+  legend?: string;
+  allowOverCapacity?: boolean;
 }) {
   const skipped = new Set(exclude == null ? [] : Array.isArray(exclude) ? exclude : [exclude]);
-  const options = days.filter((day) => !skipped.has(day.service_date) && day.remaining > 0);
+  const options = days.filter(
+    (day) => !skipped.has(day.service_date) && (allowOverCapacity || day.remaining > 0),
+  );
   return (
     <fieldset className="day-grid">
-      <legend>Elija el día</legend>
+      <legend>{legend}</legend>
       {options.length === 0 ? <p>No hay días con lugares en este momento.</p> : null}
       {options.map((day) => (
         <label className="day-option" key={day.service_date}>

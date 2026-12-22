@@ -254,6 +254,12 @@ legend { font-weight: 700; padding: 0; }
   border-radius: var(--mmi-radius);
 }
 .sheet h1 { font-size: 1.6rem; }
+.visit-sheet h2 {
+  margin: 0;
+  color: var(--mmi-navy);
+  font-size: 1.15rem;
+}
+.print-only { display: none !important; }
 
 /* Patient */
 .patient-shell {
@@ -463,8 +469,7 @@ legend { font-weight: 700; padding: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.account .sidebar-button,
-.admin-status .sidebar-button { width: 100%; }
+.account .sidebar-button { width: 100%; }
 .admin-status {
   grid-area: status;
   display: flex;
@@ -477,6 +482,25 @@ legend { font-weight: 700; padding: 0; }
   border-right: 4px solid var(--mmi-aqua);
 }
 .status-copy { margin: 0; }
+.admin-status-actions {
+  display: flex;
+  gap: 0.4rem;
+  align-items: stretch;
+}
+.admin-status-actions .sidebar-button {
+  flex: 1 1 0;
+  width: auto;
+  position: relative;
+  text-decoration: none;
+}
+.admin-status-actions .sidebar-button.is-active {
+  background: var(--mmi-white);
+  color: var(--mmi-navy);
+  border-color: var(--mmi-white);
+}
+.admin-status-actions .nav-count {
+  margin-left: 0;
+}
 .admin-shell.is-collapsed {
   grid-template-columns: 5rem minmax(0, 1fr);
 }
@@ -520,20 +544,24 @@ legend { font-weight: 700; padding: 0; }
   padding-inline: 0.45rem;
 }
 .admin-shell.is-collapsed .account .sidebar-button,
-.admin-shell.is-collapsed .admin-status .sidebar-button {
-  width: 2.75rem;
+.admin-shell.is-collapsed .admin-status-actions .sidebar-button {
+  width: 2.15rem;
+  min-height: 2.15rem;
   padding: 0;
+  flex: 0 0 auto;
 }
 .admin-shell.is-collapsed .admin-status {
   align-items: center;
   padding-inline: 0.45rem;
 }
-.queue-pill {
-  background: var(--mmi-aqua);
-  color: var(--mmi-navy-deep);
-  border-radius: 999px;
-  padding: 0.2rem 0.7rem;
-  font-weight: 700;
+.admin-shell.is-collapsed .admin-status-actions {
+  flex-wrap: nowrap;
+}
+.admin-shell.is-collapsed .admin-status-actions .nav-count {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.2rem;
+  margin-left: 0;
 }
 .admin-drawer :focus-visible,
 .admin-status :focus-visible,
@@ -575,7 +603,30 @@ legend { font-weight: 700; padding: 0; }
 }
 .admin-shell .primary, .admin-shell .secondary { width: auto; min-height: 2.75rem; }
 .admin-shell input, .admin-shell select { min-height: 2.75rem; }
+.compact {
+  min-height: 2.15rem;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.875rem;
+  width: auto;
+}
+.admin-shell .compact { min-height: 2.15rem; }
+.desk-card .row > .compact { margin-bottom: 0.1rem; }
+.day-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+.day-cupo-input {
+  width: 4.75rem;
+  min-height: 2.15rem;
+  padding: 0.2rem 0.4rem;
+}
+.admin-shell .day-cupo-input { min-height: 2.15rem; }
 
+.desk-card .row > .field { flex: 1 1 12rem; }
+.desk-card .row > .primary { flex: 0 0 auto; }
 .search-panel, .desk-card {
   background: var(--mmi-white);
   border: 1px solid var(--mmi-line);
@@ -747,6 +798,8 @@ button.result-link {
 }
 .dialog {
   width: min(32rem, 100%);
+  max-height: min(90dvh, 42rem);
+  overflow: auto;
   background: var(--mmi-white);
   border: 1px solid var(--mmi-line);
   border-radius: var(--mmi-radius);
@@ -828,6 +881,8 @@ button.result-link {
   .sidebar-collapse { display: none; }
   .admin-shell.menu-open .admin-status { visibility: hidden; }
   .admin-status .sidebar-button { width: auto; }
+  .admin-status-actions { flex: 0 0 auto; }
+  .admin-status .status-copy { flex: 1 1 auto; min-width: 0; }
   .admin-status {
     position: relative;
     z-index: 1;
@@ -871,6 +926,9 @@ button.result-link {
   .admin-shell .search-bar .secondary { width: auto; }
   .admin-shell .table-pager .secondary { width: auto; }
   .admin-shell .staff-action { width: auto; }
+  .admin-shell .compact,
+  .admin-shell .day-row-actions .primary,
+  .admin-shell .day-row-actions .secondary { width: auto; }
   .desk-table thead { display: none; }
   .desk-table, .desk-table tbody, .desk-table tr, .desk-table td { display: block; width: 100%; }
   .desk-table tr {
@@ -902,6 +960,7 @@ button.result-link {
 @media print {
   body { background: white; }
   .no-print { display: none !important; }
+  .print-only { display: block !important; }
   .patient-shell::before { display: none; }
   .print-locked { display: none !important; }
   .sheet {

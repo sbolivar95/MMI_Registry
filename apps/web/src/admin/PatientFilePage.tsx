@@ -1,11 +1,12 @@
-import { COPY, placesLeft, todayInLaPaz } from "@mmi/shared";
+import { COPY, addCivilDays, isRealIsoDate, todayInLaPaz } from "@mmi/shared";
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { db, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
 import { formatCivilDate, fullName, identityLabel } from "../lib/format";
 import { RpcError } from "../lib/rpc";
 import { deviceFields, submitMutation } from "../lib/sync";
-import { ConfirmDangerDialog } from "../ui/Dialog";
+import { DayPicker } from "../ui/DayPicker";
+import { ConfirmDangerDialog, Dialog } from "../ui/Dialog";
 import { IntakeSummary } from "../ui/intake";
 import { ErrorSummary, Notice } from "../ui/Notice";
 import { PrintSheet } from "../ui/PrintSheet";
@@ -42,6 +43,7 @@ function File() {
   const [followUpDayError, setFollowUpDayError] = useState<string | undefined>();
   const [followUpReasonError, setFollowUpReasonError] = useState<string | undefined>();
   const [changeDayError, setChangeDayError] = useState<string | undefined>();
+  const [changeDayOpen, setChangeDayOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [pendingCancel, setPendingCancel] = useState<{ visit: Visit; label: string } | null>(null);
 
@@ -105,21 +107,28 @@ function File() {
     current && currentIsUpcoming && !current.registration.attended_at && canRegister && !current.registration.local,
   );
   const canBookFollowUp = Boolean(current && currentIsUpcoming && !followUpVisit && canRegister);
-  const movableVisit = followUpVisit ?? (current && currentIsUpcoming ? current : null);
-  const occupiedDate = followUpVisit && current ? current.day.service_date : undefined;
-  const canChangeDay = Boolean(movableVisit && canRegister && !movableVisit.registration.local);
-  const changeDayOptions = openDays.filter(
-    (day) =>
-      day.remaining > 0 &&
-      day.service_date !== movableVisit?.day.service_date &&
-      day.service_date !== occupiedDate,
+  const movableVisit = current && currentIsUpcoming ? current : null;
+  const canChangeDay = Boolean(
+    movableVisit && canRegister && !movableVisit.registration.local && !movableVisit.registration.attended_at,
   );
-  const followUpOptions = openDays.filter(
-    (day) => current && day.service_date > current.day.service_date && day.remaining > 0,
+  const canCancelCurrent = Boolean(
+    current && canRegister && !current.registration.local && !current.registration.attended_at,
   );
-  const summary = [followUpDayError, followUpReasonError, changeDayError, error].filter((item): item is string =>
-    Boolean(item),
+  const canCancelFollowUp = Boolean(
+    followUpVisit && canRegister && !followUpVisit.registration.local && !followUpVisit.registration.attended_at,
   );
+  const minFollowUpDate = current
+    ? addCivilDays(current.day.service_date > today ? current.day.service_date : today, 1)
+    : addCivilDays(today, 1);
+  const summary = [followUpDayError, followUpReasonError, changeDayOpen ? null : error].filter(
+    (item): item is string => Boolean(item),
+  );
+
+  function closeChangeDay() {
+    setChangeDayOpen(false);
+    setChangeDay("");
+    setChangeDayError(undefined);
+  }
 
   async function cancelVisit(visit: Visit) {
     if (visit.registration.local) return;
@@ -159,6 +168,12 @@ function File() {
     let blocked = false;
     if (!followUpDay) {
       setFollowUpDayError("Elija un día.");
+      blocked = true;
+    } else if (!isRealIsoDate(followUpDay) || followUpDay <= today) {
+      setFollowUpDayError(COPY.followUpPast);
+      blocked = true;
+    } else if (current && followUpDay <= current.day.service_date) {
+      setFollowUpDayError(COPY.followUpAfter);
       blocked = true;
     } else {
       setFollowUpDayError(undefined);
@@ -209,7 +224,7 @@ function File() {
         ...(await deviceFields()),
       });
       setMessage(COPY.daySaved);
-      setChangeDay("");
+      closeChangeDay();
     } catch (caught) {
       setError(caught instanceof RpcError ? caught.message : "No se pudo cambiar el día.");
     }
@@ -250,6 +265,7 @@ function File() {
         serviceDate={current?.day.service_date ?? ""}
         nextServiceDate={nextDate}
         visitReason={visitReason || null}
+        hideVisitOnScreen
         extra={
           patient.chart ? (
             <IntakeSummary chart={patient.chart} />
@@ -287,160 +303,147 @@ function File() {
           </>
         }
       />
-      {canRegister ? (
-        <section className="desk-card file-actions no-print">
-          <h2>Cupos</h2>
-          {current ? visitLine(current) : <p>Sin cupo actual.</p>}
-          {followUpVisit ? (
-            <>
+      <article className="sheet visit-sheet file-actions no-print">
+        <h2>{COPY.visitSheet}</h2>
+        {current ? visitLine(current) : <p>Sin cupo actual.</p>}
+        {followUpVisit ? (
+          <>
+            <p>
+              {COPY.nextVisit}: {formatCivilDate(followUpVisit.day.service_date)}
+              {followUpVisit.registration.ticket_number == null ? " · provisional" : ""}
+            </p>
+            {followUpVisit.registration.visit_reason?.trim() ? (
               <p>
-                {COPY.nextVisit}: {formatCivilDate(followUpVisit.day.service_date)}
-                {followUpVisit.registration.ticket_number == null ? " · provisional" : ""}
+                {COPY.visitReason}: {followUpVisit.registration.visit_reason.trim()}
               </p>
-              {followUpVisit.registration.visit_reason?.trim() ? (
-                <p>
-                  {COPY.visitReason}: {followUpVisit.registration.visit_reason.trim()}
-                </p>
-              ) : null}
-            </>
-          ) : null}
-          <div className="row">
-            {canMarkAttended ? (
-              <button className="primary" type="button" onClick={() => void onMarkAttended()}>
-                {COPY.markAttended}
-              </button>
             ) : null}
-            {current ? (
-              <button
-                className="secondary"
-                type="button"
-                onClick={() =>
-                  setPendingCancel({
-                    visit: current,
-                    label: followUpVisit
-                      ? current.day.service_date === today
-                        ? "Cancelar el cupo de hoy"
-                        : "Cancelar este cupo"
-                      : "Cancelar registro",
-                  })
-                }
-              >
-                {followUpVisit
-                  ? current.day.service_date === today
-                    ? "Cancelar el cupo de hoy"
-                    : "Cancelar este cupo"
-                  : "Cancelar registro"}
-              </button>
-            ) : null}
-            {followUpVisit ? (
-              <button
-                className="secondary"
-                type="button"
-                onClick={() => setPendingCancel({ visit: followUpVisit, label: "Cancelar la siguiente cita" })}
-              >
-                Cancelar la siguiente cita
-              </button>
-            ) : null}
-          </div>
-          {canBookFollowUp || canChangeDay ? (
-            <>
-              <ErrorSummary messages={summary} />
-              {message ? <Notice tone="info">{message}</Notice> : null}
-            </>
-          ) : error ? (
-            <ErrorSummary messages={[error]} />
-          ) : message ? (
-            <Notice tone="info">{message}</Notice>
-          ) : null}
-          {canBookFollowUp ? (
-            <form className="file-action" onSubmit={(event) => void onBookFollowUp(event)} noValidate>
-              <h2>{COPY.bookFollowUp}</h2>
-              <p className="muted">{COPY.followUpHint}</p>
-              <div className="row">
-                <label className="field">
-                  <span className="field-label">Día de la siguiente visita</span>
-                  <select
-                    value={followUpDay}
-                    onChange={(event) => {
-                      setFollowUpDay(event.target.value);
-                      setFollowUpDayError(undefined);
-                    }}
-                    aria-invalid={followUpDayError ? true : undefined}
-                  >
-                    <option value="" disabled>
-                      Elija un día
-                    </option>
-                    {followUpOptions.map((day) => (
-                      <option key={day.service_date} value={day.service_date}>
-                        {formatCivilDate(day.service_date)} · {placesLeft(day.remaining)}
-                      </option>
-                    ))}
-                  </select>
-                  {followUpDayError ? <span className="field-error">{followUpDayError}</span> : null}
-                </label>
-                <label className="field field-motivo">
-                  <span className="field-label">{COPY.visitReason}</span>
-                  <textarea
-                    value={followUpReason}
-                    onChange={(event) => {
-                      setFollowUpReason(event.target.value);
-                      setFollowUpReasonError(undefined);
-                    }}
-                    maxLength={200}
-                    rows={1}
-                    aria-label={COPY.visitReason}
-                    aria-invalid={followUpReasonError ? true : undefined}
-                  />
-                  <span className="field-hint">{COPY.visitReasonHint}</span>
-                  {followUpReasonError ? <span className="field-error">{followUpReasonError}</span> : null}
-                </label>
-                <button className="primary" type="submit">
-                  {COPY.bookFollowUp}
+          </>
+        ) : null}
+        {canBookFollowUp || canChangeDay || canCancelCurrent || canCancelFollowUp ? (
+          <>
+            <ErrorSummary messages={summary} />
+            {message ? <Notice tone="info">{message}</Notice> : null}
+          </>
+        ) : error ? (
+          <ErrorSummary messages={[error]} />
+        ) : message ? (
+          <Notice tone="info">{message}</Notice>
+        ) : null}
+        {canRegister ? (
+          <>
+            <div className="row">
+              {canMarkAttended ? (
+                <button className="primary" type="button" onClick={() => void onMarkAttended()}>
+                  {COPY.markAttended}
                 </button>
-              </div>
-            </form>
-          ) : null}
-          {canChangeDay && movableVisit ? (
-            <form className="file-action" onSubmit={(event) => void onChangeDay(event)} noValidate>
-              <h2>{COPY.changeDay}</h2>
-              <p className="muted">Día actual: {formatCivilDate(movableVisit.day.service_date)}</p>
-              <div className="row">
-                <label className="field">
-                  <span className="field-label">Nuevo día</span>
-                  <select
-                    value={changeDay}
-                    onChange={(event) => {
-                      setChangeDay(event.target.value);
-                      setChangeDayError(undefined);
-                    }}
-                    aria-invalid={changeDayError ? true : undefined}
-                  >
-                    <option value="" disabled>
-                      Elija un día
-                    </option>
-                    {changeDayOptions.map((day) => (
-                      <option key={day.service_date} value={day.service_date}>
-                        {formatCivilDate(day.service_date)} · {placesLeft(day.remaining)}
-                      </option>
-                    ))}
-                  </select>
-                  {changeDayError ? <span className="field-error">{changeDayError}</span> : null}
-                </label>
-                <button className="primary" type="submit">
+              ) : null}
+              {canChangeDay ? (
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => {
+                    setChangeDay("");
+                    setChangeDayError(undefined);
+                    setError(null);
+                    setChangeDayOpen(true);
+                  }}
+                >
                   {COPY.changeDay}
                 </button>
-              </div>
-            </form>
-          ) : null}
-        </section>
-      ) : followUpVisit ? (
-        <p className="no-print">
-          {COPY.nextVisit}: {formatCivilDate(followUpVisit.day.service_date)}
-        </p>
-      ) : error ? (
-        <ErrorSummary messages={[error]} />
-      ) : message ? (
-        <Notice tone="info">{message}</Notice>
+              ) : null}
+              {canCancelCurrent && current ? (
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => setPendingCancel({ visit: current, label: COPY.cancelCupo })}
+                >
+                  {COPY.cancelCupo}
+                </button>
+              ) : null}
+              {canCancelFollowUp && followUpVisit ? (
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => setPendingCancel({ visit: followUpVisit, label: "Cancelar la siguiente cita" })}
+                >
+                  Cancelar la siguiente cita
+                </button>
+              ) : null}
+            </div>
+            {canBookFollowUp ? (
+              <form className="file-action" onSubmit={(event) => void onBookFollowUp(event)} noValidate>
+                <h2>{COPY.bookFollowUp}</h2>
+                <p className="muted">{COPY.followUpHint}</p>
+                <div className="row">
+                  <label className="field">
+                    <span className="field-label">Día de la siguiente visita</span>
+                    <input
+                      type="date"
+                      value={followUpDay}
+                      min={minFollowUpDate}
+                      onChange={(event) => {
+                        setFollowUpDay(event.target.value);
+                        setFollowUpDayError(undefined);
+                      }}
+                      aria-invalid={followUpDayError ? true : undefined}
+                    />
+                    {followUpDayError ? <span className="field-error">{followUpDayError}</span> : null}
+                  </label>
+                  <label className="field field-motivo">
+                    <span className="field-label">{COPY.visitReason}</span>
+                    <textarea
+                      value={followUpReason}
+                      onChange={(event) => {
+                        setFollowUpReason(event.target.value);
+                        setFollowUpReasonError(undefined);
+                      }}
+                      maxLength={200}
+                      rows={1}
+                      aria-label={COPY.visitReason}
+                      aria-invalid={followUpReasonError ? true : undefined}
+                    />
+                    <span className="field-hint">{COPY.visitReasonHint}</span>
+                    {followUpReasonError ? <span className="field-error">{followUpReasonError}</span> : null}
+                  </label>
+                  <button className="primary" type="submit">
+                    {COPY.bookFollowUp}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+          </>
+        ) : null}
+      </article>
+      {changeDayOpen && movableVisit ? (
+        <Dialog title={COPY.changeDay} onClose={closeChangeDay}>
+          <form className="stack" onSubmit={(event) => void onChangeDay(event)} noValidate>
+            <p className="muted">Día actual: {formatCivilDate(movableVisit.day.service_date)}</p>
+            {error ? <Notice>{error}</Notice> : null}
+            <DayPicker
+              days={openDays}
+              value={changeDay}
+              onChange={(date) => {
+                setChangeDay(date);
+                setChangeDayError(undefined);
+              }}
+              exclude={[movableVisit.day.service_date, followUpVisit?.day.service_date].filter(
+                (date): date is string => Boolean(date),
+              )}
+              error={changeDayError}
+              name="change_day"
+              legend="Nuevo día"
+              allowOverCapacity
+            />
+            <div className="dialog-actions">
+              <button className="secondary" type="button" onClick={closeChangeDay}>
+                Volver
+              </button>
+              <button className="primary" type="submit">
+                {COPY.changeDay}
+              </button>
+            </div>
+          </form>
+        </Dialog>
       ) : null}
       {pendingCancel ? (
         <ConfirmDangerDialog

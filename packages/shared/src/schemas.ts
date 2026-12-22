@@ -139,7 +139,7 @@ export const closeServiceDayArgs = z.object({
 
 export const setCapacityArgs = z.object({
   service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  capacity: z.number().int().nonnegative(),
+  capacity: z.number().int().positive(),
   ...deviceFields,
 });
 

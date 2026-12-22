@@ -490,7 +490,13 @@ function Form() {
           </label>
         ) : null}
         <PersonalFields errors={fieldErrors} cedulaMode={cedulaMode} defaults={formDefaults}>
-          <DayPicker days={days} value={chosen} onChange={setChosen} error={fieldErrors.service_date} />
+          <DayPicker
+            days={days}
+            value={chosen}
+            onChange={setChosen}
+            error={fieldErrors.service_date}
+            allowOverCapacity
+          />
         </PersonalFields>
         <MedicalFields errors={fieldErrors} personal={formDefaults} visit={visitDefaults} />
         <div className="row">
