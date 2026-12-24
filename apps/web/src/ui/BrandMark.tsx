@@ -1,4 +1,4 @@
-type BrandSize = "start" | "patient" | "admin" | "print";
+type BrandSize = "start" | "patient" | "admin" | "print" | "chart";
 
 export function BrandMark({ size = "patient" }: { size?: BrandSize }) {
   return (

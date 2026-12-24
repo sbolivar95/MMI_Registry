@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { db, type PrintOnce, type SnapshotMeta, type StaffProfile } from "../lib/db";
 import { formatSnapshotTime } from "../lib/format";
+import { printWithMode } from "../lib/print";
 import { supabase } from "../lib/supabase";
 import { refreshSnapshot, replayQueue } from "../lib/sync";
 import { ConfirmDangerDialog } from "../ui/Dialog";
@@ -421,7 +422,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               listCode={item.listCode}
               actions={
                 <>
-                  <button className="primary" type="button" onClick={() => window.print()}>
+                  <button className="primary" type="button" onClick={() => printWithMode("hoja")}>
                     Imprimir ahora
                   </button>
                   <button

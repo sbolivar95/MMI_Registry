@@ -50,6 +50,7 @@ button, input, select, textarea { font: inherit; }
 .brand-mark-patient { width: min(12.5rem, 70%); }
 .brand-mark-admin { width: 8.5rem; }
 .brand-mark-print { width: 10rem; margin-bottom: 0.5rem; }
+.brand-mark-chart { width: 100%; max-width: 9.2rem; margin: 0 auto; }
 
 .stack { display: grid; gap: 1rem; }
 .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: end; }
@@ -1141,6 +1142,223 @@ button.result-link {
   .admin-drawer { transition: none; }
 }
 
+.ophthalmic-chart {
+  display: none;
+  color: #000;
+  background: #fff;
+  font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+  font-size: 8.5pt;
+  line-height: 1.2;
+}
+.chart-provisional {
+  margin: 0 0 0.35rem;
+  font-size: 8pt;
+  font-weight: 700;
+}
+.chart-page {
+  border: 1.4px solid #000;
+  display: grid;
+}
+.chart-head,
+.chart-row,
+.chart-ks {
+  display: grid;
+  border-bottom: 1.4px solid #000;
+}
+.chart-head {
+  grid-template-columns: 9.6rem 1fr 4.2rem;
+  min-height: 3.4rem;
+}
+.chart-logo-cell,
+.chart-title-cell,
+.chart-head-empty,
+.chart-cell,
+.chart-ks-col {
+  border-right: 1.4px solid #000;
+  padding: 0.18rem 0.32rem;
+}
+.chart-head-empty,
+.chart-row > .chart-cell:last-child,
+.chart-ks-col:last-child {
+  border-right: 0;
+}
+.chart-logo-cell {
+  display: grid;
+  place-items: center;
+  padding: 0.25rem 0.35rem 0.15rem;
+}
+.chart-bolivia {
+  margin: 0;
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.chart-title-cell {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-size: 11pt;
+}
+.chart-title-cell p { margin: 0; }
+.chart-name-row { grid-template-columns: 1fr 7.5rem; }
+.chart-inline {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+.chart-date {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.chart-ks-key {
+  min-width: 1.6rem;
+  font-weight: 700;
+}
+.chart-id-row { grid-template-columns: 1.15fr 0.95fr; }
+.chart-acuity { grid-template-columns: repeat(4, 1fr); }
+.chart-consult-row { grid-template-columns: 1.15fr 0.85fr; }
+.chart-ks { grid-template-columns: 1fr 1fr; border-bottom: 0; }
+.chart-label {
+  font-size: 7.2pt;
+  font-weight: 700;
+  margin: 0;
+  text-transform: none;
+}
+.chart-value {
+  font-weight: 600;
+  font-size: 9pt;
+}
+.chart-split {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  align-items: start;
+}
+.chart-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.28rem;
+  font-size: 8pt;
+}
+.chart-box {
+  flex: 0 0 0.72rem;
+  width: 0.72rem;
+  height: 0.72rem;
+  border: 1.2px solid #000;
+  display: inline-grid;
+  place-items: center;
+  font-size: 7pt;
+  font-weight: 700;
+  line-height: 1;
+  margin-top: 0.08rem;
+}
+.chart-yesno {
+  display: flex;
+  gap: 0.7rem;
+  margin: 0.12rem 0;
+}
+.chart-cual {
+  display: flex;
+  gap: 0.3rem;
+  align-items: baseline;
+  margin: 0.15rem 0 0;
+  min-height: 1rem;
+}
+.chart-cual .chart-value { flex: 1; border-bottom: 1px solid #000; min-height: 0.9rem; }
+.chart-section-title {
+  font-weight: 700;
+  margin: 0 0 0.2rem;
+  font-size: 8.5pt;
+}
+.chart-options,
+.chart-history {
+  display: grid;
+  gap: 0.12rem;
+}
+.chart-history {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.18rem 0.5rem;
+}
+.chart-acuity-cell { min-height: 3.6rem; }
+.chart-acuity-title,
+.chart-acuity-sub {
+  margin: 0;
+  font-weight: 700;
+  font-size: 7pt;
+  text-align: center;
+}
+.chart-eye-line {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: 0.2rem;
+  align-items: end;
+  margin-top: 0.25rem;
+  font-weight: 700;
+}
+.chart-blank {
+  display: block;
+  min-height: 0.95rem;
+  border-bottom: 1px solid #000;
+}
+.chart-screening { min-height: 4.6rem; }
+.chart-screening-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: baseline;
+  font-weight: 700;
+  font-size: 8pt;
+}
+.chart-eyes {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  margin-top: 0.45rem;
+  min-height: 2.8rem;
+}
+.chart-eye {
+  width: 2.15rem;
+  height: 2.15rem;
+  border: 1.6px solid #000;
+  border-radius: 50%;
+  display: inline-block;
+}
+.chart-eye-oval {
+  width: 3.1rem;
+  height: 1.7rem;
+}
+.chart-line {
+  display: inline-block;
+  min-width: 3.2rem;
+  border-bottom: 1px solid #000;
+  min-height: 0.85rem;
+  vertical-align: baseline;
+}
+.chart-line-wide { min-width: 7rem; }
+.chart-inline-label { font-weight: 700; margin: 0 0.2rem 0 0.35rem; }
+.chart-indent { margin-left: 3.4rem; }
+.chart-suggest { margin-top: 0.7rem; }
+.chart-rx { margin: 0.45rem 0; }
+.chart-consult-row .chart-cell { min-height: 7.2rem; }
+.chart-ks-head { font-weight: 700; margin: 0 0 0.2rem; }
+.chart-ks-col p {
+  margin: 0;
+  min-height: 1.15rem;
+  display: flex;
+  gap: 0.35rem;
+  align-items: end;
+}
+.chart-ks-col .chart-blank { flex: 1; }
+
+@page chart-oficio {
+  size: 216mm 330mm;
+  margin: 8mm;
+}
+
 @media print {
   body { background: white; }
   .no-print { display: none !important; }
@@ -1162,4 +1380,19 @@ button.result-link {
   .admin-stage > .banner,
   .admin-stage > .sheet,
   .admin-main { width: auto; margin: 0; }
+  body[data-print="ficha"] .print-hoja { display: none !important; }
+  body[data-print="ficha"] .ophthalmic-chart {
+    display: block !important;
+    page: chart-oficio;
+    width: 100%;
+  }
+  body[data-print="ficha"] .admin-main {
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+  }
+  body[data-print="ficha"] .stack {
+    display: block;
+  }
 }

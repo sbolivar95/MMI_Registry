@@ -1,0 +1,90 @@
+{
+  "total": 392.46,
+  "scenes": [
+    {
+      "scene": 1,
+      "duration": 20.46,
+      "caption": "Tutorial para el personal"
+    },
+    {
+      "scene": 2,
+      "duration": 14.87,
+      "caption": "El personal entra con correo y contraseña"
+    },
+    {
+      "scene": 3,
+      "duration": 20.87,
+      "caption": "El escritorio: Buscar, Registrar y Eventos"
+    },
+    {
+      "scene": 4,
+      "duration": 31.94,
+      "caption": "Crear el evento y marcar los días de registro"
+    },
+    {
+      "scene": 5,
+      "duration": 20.54,
+      "caption": "Cada día marcado tiene su letra y su cupo"
+    },
+    {
+      "scene": 6,
+      "duration": 13.17,
+      "caption": "La lista del evento usa códigos como A-001"
+    },
+    {
+      "scene": 7,
+      "duration": 26.73,
+      "caption": "Buscar: cédula, nombre o código de lista"
+    },
+    {
+      "scene": 8,
+      "duration": 16.19,
+      "caption": "Registrar: pregunte si el paciente ya vino"
+    },
+    {
+      "scene": 9,
+      "duration": 24.35,
+      "caption": "El día de visita es opcional"
+    },
+    {
+      "scene": 10,
+      "duration": 6.02,
+      "caption": "Abrir días: elija un día o deje Sin día"
+    },
+    {
+      "scene": 11,
+      "duration": 29.9,
+      "caption": "Si ya vino, búsquelo en la tabla"
+    },
+    {
+      "scene": 12,
+      "duration": 31.82,
+      "caption": "La ficha imprime la hoja y puede emitir un código nuevo"
+    },
+    {
+      "scene": 13,
+      "duration": 14.15,
+      "caption": "Asignar día cuando la persona todavía no tiene cupo"
+    },
+    {
+      "scene": 14,
+      "duration": 37.62,
+      "caption": "Visita: atendido, cambiar el día o agendar la siguiente cita"
+    },
+    {
+      "scene": 15,
+      "duration": 34.55,
+      "caption": "Sin red, las acciones quedan en Pendientes"
+    },
+    {
+      "scene": 16,
+      "duration": 22.36,
+      "caption": "Personal y permisos"
+    },
+    {
+      "scene": 17,
+      "duration": 26.92,
+      "caption": "Listo para atender"
+    }
+  ]
+}

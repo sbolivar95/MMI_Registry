@@ -66,6 +66,7 @@ Staff print one page for the patient.
 - A registration sheet, printed from the response that just created the registration, includes those same fields plus the event list code and the secret code. That is the paper copy when staff are the ones who just registered the patient. If no day was chosen, the sheet omits the day.
 - A replaced code is not printed. The patient file shows the new code so staff can send it to the patient, usually by WhatsApp. The words on that card are for staff. Leaving the screen drops the clear code.
 - A provisional sheet, printed before the server has accepted an offline registration, includes the name, cédula, day when there is one, and a provisional mark. It does not include a code.
+- An ophthalmic chart, printed from the patient file with `Imprimir ficha`, is page 1 of the hospital paper form on Oficio (216 × 330 mm). It fills the registration answers through “Have you had” and leaves the doctor exam blank for handwriting. It does not include the secret code, a queue number, or the surgical report. A provisional registration still prints the provisional line. Staff still print the arrival or registration sheet with `Imprimir hoja`. Patients do not print this chart.
 
 Layout rules are in [UI.md](UI.md). Extra sentences such as what to bring stay open until the hospital supplies that copy.
 

@@ -3,12 +3,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { db, type PatientRecord, type RegistrationRecord, type ServiceDay } from "../lib/db";
 import { formatCivilDate, formatSnapshotTime, fullName, identityLabel } from "../lib/format";
+import { printWithMode } from "../lib/print";
 import { RpcError } from "../lib/rpc";
 import { deviceFields, refreshSnapshot, submitMutation } from "../lib/sync";
 import { DayPicker } from "../ui/DayPicker";
 import { ConfirmDangerDialog, Dialog } from "../ui/Dialog";
 import { IntakeSummary } from "../ui/intake";
 import { ErrorSummary, Notice } from "../ui/Notice";
+import { OphthalmicChart } from "../ui/OphthalmicChart";
 import { PrintSheet } from "../ui/PrintSheet";
 import { StaffCodeShare } from "../ui/StaffCodeShare";
 import { AdminShell, RequireKey, useDeskData, useStaff } from "./AdminShell";
@@ -320,8 +322,13 @@ function File() {
         actions={
           <>
             {can("patients.print") ? (
-              <button className="primary" type="button" onClick={() => window.print()}>
+              <button className="primary" type="button" onClick={() => printWithMode("hoja")}>
                 Imprimir hoja
+              </button>
+            ) : null}
+            {can("patients.print") && patient.chart ? (
+              <button className="secondary" type="button" onClick={() => printWithMode("ficha")}>
+                Imprimir ficha
               </button>
             ) : null}
             {can("patients.register") ? (
@@ -347,6 +354,15 @@ function File() {
           </>
         }
       />
+      {patient.chart ? (
+        <OphthalmicChart
+          patientName={fullName(patient)}
+          cedula={identityLabel(patient.identifier_value, patient.identifier_complement, patient.identifier_type)}
+          serviceDate={current?.day.service_date ?? ""}
+          chart={patient.chart}
+          provisional={provisional}
+        />
+      ) : null}
       <article className="sheet visit-sheet file-actions no-print">
         <h2>{COPY.visitSheet}</h2>
         {current ? visitLine(current) : <p>Sin cupo actual.</p>}

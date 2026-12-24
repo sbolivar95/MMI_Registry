@@ -42,7 +42,7 @@ The clear code is six digits, shown in two groups of three, for example `482-193
 | `capacity.manage` | Raise or lower a day's online self-registration cupo inside the rule in [PRODUCT.md](PRODUCT.md) |
 | `patients.register` | Create a registration at the desk, assign a first visit day, book the next visit, cancel one, issue a new secret code, and list stored patients for lookup |
 | `patients.search` | Find a stored patient by cédula or name and open the record without the secret code |
-| `patients.print` | Print the sheet |
+| `patients.print` | Print the arrival sheet and the ophthalmic chart |
 
 The seed grants every staff user, including the super admin, all five keys. Further grants and revokes change `user_permissions` only. An enabled super admin always passes `has_permission` for every key, even if those rows are missing. `revoke_permission` refuses a super admin as the target. `is_super_admin` is not a row in `permissions`. There is no key for reading a patient's activity.
 

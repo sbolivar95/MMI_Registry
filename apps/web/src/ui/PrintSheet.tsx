@@ -38,7 +38,7 @@ export function PrintSheet({
   const grouped = secretCode ? formatSecretCode(normalizeSecretCode(secretCode)) : "";
 
   return (
-    <article className="sheet stack">
+    <article className="sheet stack print-hoja">
       {patientName ? <BrandMark size="print" /> : null}
       {patientName ? <h1>{patientName}</h1> : null}
       {cedula ? <p>Cédula: {cedula}</p> : null}
